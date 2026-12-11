@@ -50,7 +50,7 @@ const S = {
   mail: false,
   branch: pref('cp_branch', 'CZ') as 'CZ' | 'PL',
   currency: pref('cp_currency', ''),
-  tab: 'out' as 'saved' | 'out' | 'review' | 'closed',
+  tab: 'all' as 'all' | 'saved' | 'out' | 'review' | 'closed',
 };
 if (!S.currency) S.currency = S.branch === 'PL' ? 'PLN' : 'CZK';
 
@@ -114,28 +114,62 @@ function updateUploadBadge() {
 }
 
 // ---------------------------------------------------------------- layout
-function header(withControls = false): string {
+const IC = {
+  out: '<path d="M7 17 17 7M9 7h8v8"/>',
+  ret: '<path d="M17 7 7 17M15 17H7V9"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  hist: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  sun: '<circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/>',
+};
+const icon = (k: keyof typeof IC, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+
+type Nav = 'home' | 'return' | 'workers' | 'admin';
+// Top bar on every screen; with `nav` also the branch / language / theme controls, the user row and the 2×2 menu.
+function header(nav?: Nav, active?: string): string {
   const me = S.me!;
+  const mgr = me.role === 'manager';
   const initials = me.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  return `<header>
-    <span class="brand" data-go="#/home">ACE <b>Protocol</b></span>
+  const tb = (k: keyof typeof IC, go: string, title: string, on = false) =>
+    `<button class="tbi ${on ? 'on' : ''}" data-go="${go}" title="${esc(title)}" aria-label="${esc(title)}">${icon(k)}</button>`;
+  const top = `<header>
+    <span class="logo" data-go="#/home">ACE <b>Protocol</b></span>
+    <nav class="tbn">
+      ${tb('out', '#/handover/new', t('new_handover'), active === 'out')}
+      ${tb('ret', '#/return', t('return_btn'), active === 'ret')}
+      ${tb('check', '#/home/review', t('tab_review'), active === 'review')}
+      ${tb('hist', '#/home/closed', t('nav_history'), active === 'closed')}
+    </nav>
     <span class="hsp"></span>
     <button id="upbadge" class="up" hidden></button>
-    <select id="h_cur" class="hsel" aria-label="${esc(t('currency'))}"><option>CZK</option><option>PLN</option></select>
-    <button id="h_me" class="who" title="${esc(me.name)}">${esc(initials)}</button>
-  </header>
-  ${withControls ? `<div class="subbar">
-    <div class="seg big" id="h_branch">
-      <button data-v="CZ" class="${S.branch === 'CZ' ? 'on' : ''}">🇨🇿 Česko</button>
-      <button data-v="PL" class="${S.branch === 'PL' ? 'on' : ''}">🇵🇱 Polska</button>
+    <select id="h_cur" class="hcur" aria-label="${esc(t('currency'))}"><option>CZK</option><option>PLN</option></select>
+    ${mgr ? `<button class="tbi gear" data-go="#/admin" title="${esc(t('management'))}" aria-label="${esc(t('management'))}">${icon('gear')}</button>` : ''}
+  </header>`;
+  if (!nav) return top;
+  const nb = (n: Nav, go: string, label: string, ic = '') => `<button class="navb ${nav === n ? 'on' : ''}" data-go="${go}">${ic}${esc(label)}</button>`;
+  return `${top}<section class="ctl">
+    <div class="lbl">${esc(t('branch'))}</div>
+    <div class="seg br" id="h_branch">
+      <button data-v="CZ" class="${S.branch === 'CZ' ? 'on' : ''}"><span class="flag">🇨🇿</span>Česko</button>
+      <button data-v="PL" class="${S.branch === 'PL' ? 'on' : ''}"><span class="flag">🇵🇱</span>Polska</button>
     </div>
-    <div class="subrow">
+    <div class="ctlrow">
       <div class="seg" id="h_lang">${LANGS.map((l) => `<button data-v="${l}" class="${l === lang() ? 'on' : ''}">${LANG_LABELS[l]}</button>`).join('')}</div>
-      <div class="seg" id="h_theme" aria-label="${esc(t('theme'))}">
-        <button data-v="light" class="${isDark() ? '' : 'on'}">☀</button><button data-v="dark" class="${isDark() ? 'on' : ''}">☾</button>
+      <div class="seg th" id="h_theme" aria-label="${esc(t('theme'))}">
+        <button data-v="light" class="${isDark() ? '' : 'on'}" aria-label="light">${icon('sun')}</button><button data-v="dark" class="${isDark() ? 'on' : ''}" aria-label="dark">${icon('moon')}</button>
       </div>
     </div>
-  </div>` : ''}`;
+    <div class="userrow">
+      <span class="ava">${esc(initials)}</span><span class="uname">${esc(me.name)}</span>
+      <button class="pill" id="h_logout">${esc(t('logout'))}</button>
+    </div>
+    <div class="navgrid ${mgr ? '' : 'two'}">
+      ${nb('home', '#/home', t('nav_protocols'))}
+      ${nb('return', '#/return', t('return_btn'))}
+      ${mgr ? nb('workers', '#/admin/workers', t('adm_workers')) + nb('admin', '#/admin/contracts', t('management'), icon('gear')) : ''}
+    </div>
+  </section>`;
 }
 const isDark = () => document.documentElement.classList.contains('dark');
 
@@ -153,20 +187,11 @@ function bindHeader(rerender: () => void) {
   });
   const cu = $<HTMLSelectElement>('#h_cur'); cu.value = S.currency;
   cu.onchange = () => { S.currency = cu.value; setPref('cp_currency', S.currency); };
-  $('#h_me').onclick = (e) => {
-    e.stopPropagation();
-    const old = document.querySelector('.menu'); if (old) { old.remove(); return; }
-    const m = document.createElement('div'); m.className = 'menu';
-    m.innerHTML = `<button disabled>${esc(S.me!.name)} · ${esc(S.me!.username)}</button>
-      ${S.me!.role === 'manager' ? `<button data-go="#/admin">⚙ ${esc(t('management'))}</button>` : ''}
-      <button id="m_logout">↩ ${esc(t('logout'))}</button>`;
-    document.body.appendChild(m);
-    m.querySelector('#m_logout')!.addEventListener('click', async () => {
-      if (pending().length && !confirm(t('logout_pending'))) return;
-      await post('/api/logout').catch(() => {});
-      S.me = null; go('#/login');
-    });
-    setTimeout(() => document.addEventListener('click', () => m.remove(), { once: true }));
+  const lo = document.getElementById('h_logout');
+  if (lo) lo.onclick = async () => {
+    if (pending().length && !confirm(t('logout_pending'))) return;
+    await post('/api/logout').catch(() => {});
+    S.me = null; go('#/login');
   };
   $('#upbadge').onclick = () => {
     const n = pending().filter((j) => j.type === 'photo').length;
@@ -206,7 +231,9 @@ async function route() {
     case 'handover': return screenHandover(parts[1] === 'new' ? null : parts[1]);
     case 'return': return parts[1] ? screenReturn(parts[1]) : screenReturnSearch();
     case 'admin': return screenAdmin(parts[1] || 'workers');
-    default: return screenHome();
+    default:
+      if (parts[0] === 'home' && ['all', 'saved', 'out', 'review', 'closed'].includes(parts[1])) S.tab = parts[1] as any;
+      return screenHome();
   }
 }
 window.addEventListener('hashchange', route);
@@ -214,7 +241,7 @@ window.addEventListener('hashchange', route);
 // ---------------------------------------------------------------- setup / login
 function screenSetup() {
   document.title = 'ACE Protocol';
-  app.innerHTML = `<main><div class="loginhero"><img src="/icon-192.png" alt="" width="96" height="96"><div class="loginhero"><img src="/icon-192.png" alt="" width="96" height="96"><div class="loginbrand">ACE <b>Protocol</b></div><div class="tagline">${esc(t('tagline'))}</div></div><div class="tagline">${esc(t('tagline'))}</div></div><h2>${esc(t('setup_title'))}</h2>
+  app.innerHTML = `<main><div class="loginhero"><img src="/icon-192.png" alt="" width="96" height="96"><div class="loginbrand">ACE <b>Protocol</b></div><div class="tagline">${esc(t('tagline'))}</div></div><h2>${esc(t('setup_title'))}</h2>
     <div class="card">
       <div class="infobox">${esc(t('setup_warn'))}</div>
       <label>${esc(t('your_name'))}</label><input id="s_name" autocomplete="name">
@@ -259,25 +286,46 @@ function screenLogin() {
 
 // ---------------------------------------------------------------- home
 const STATUS_LABEL = (s: string) => t(`st_${s}`);
+const branchName = () => (S.branch === 'PL' ? 'Polska' : 'Česko');
+const branchFlag = () => (S.branch === 'PL' ? '🇵🇱' : '🇨🇿');
 
 function itemCard(i: any): string {
   const late = i.status === 'out' && i.date_back && i.date_back < today();
+  const pdfA = (k: 'out' | 'ret', label: string) => `<a class="btn ghost small" href="${pdfUrl(i, k)}" target="_blank" rel="noopener">PDF ${esc(label)}</a>`;
   const btn =
-    i.status === 'saved' ? `<button class="btn dark small" data-go="#/handover/${i.id}">${esc(t('open_add_photos'))}</button>` :
-    i.status === 'out' ? `<button class="btn green small" data-go="#/return/${i.id}">${esc(t('take_return'))}</button>` :
-    i.status === 'review' ? `<button class="btn green small" data-go="#/return/${i.id}">${esc(t('check_protocol'))}</button>` :
-    `<div class="row"><a class="btn ghost small" href="${pdfUrl(i, 'out')}" target="_blank" rel="noopener" style="text-align:center;line-height:40px;text-decoration:none">PDF ${esc(t('pdf_out'))}</a>
-      <a class="btn ghost small" href="${pdfUrl(i, 'ret')}" target="_blank" rel="noopener" style="text-align:center;line-height:40px;text-decoration:none">PDF ${esc(t('pdf_ret'))}</a></div>`;
-  return `<div class="item">
-    <span class="thumb" style="${i.thumb ? `background-image:url(${thumbUrl(i.thumb)})` : ''}">${i.thumb ? '' : '🚗'}</span>
-    <div class="body">
-      <div class="st ${i.status}">${esc(STATUS_LABEL(i.status))}</div>
-      <div class="title">${esc(i.plate || '—')} · ${esc(i.contract || '—')}</div>
-      <div class="note">${fmtDate(i.date_out)} → <span class="${late ? 'late' : ''}">${fmtDate(i.date_back)}</span> · ${esc(t('photos_n', { n: i.photos_out }))}${i.status === 'review' || i.status === 'closed' ? ` · ${esc(t('photos_ret_n', { n: i.photos_ret }))}` : ''}</div>
-      ${i.checking_name && (i.status === 'review' || i.status === 'out') ? `<div class="note">👤 ${esc(t('checking_now', { name: i.checking_name }))}</div>` : ''}
-      ${i.updated_name ? `<div class="note">${esc(fmtTs(i.updated_at))} · ${esc(i.updated_name)}</div>` : ''}
-      ${btn}
-    </div></div>`;
+    i.status === 'saved' ? `<button class="btn mint" data-go="#/handover/${i.id}">${esc(t('open_add_photos'))}</button>` :
+    i.status === 'out' ? `<button class="btn mint" data-go="#/return/${i.id}">${esc(t('take_return'))}</button>` :
+    i.status === 'review' ? `<button class="btn mint" data-go="#/return/${i.id}">${esc(t('check_protocol'))}</button>` :
+    `<div class="row">${pdfA('out', t('pdf_out'))}${pdfA('ret', t('pdf_ret'))}</div>`;
+  const badge = late ? `<span class="badge bad">${esc(t('late_badge'))}</span>` :
+    i.thumb ? `<span class="ithumb" style="background-image:url(${thumbUrl(i.thumb)})"></span>` : '';
+  return `<div class="item s-${i.status}">
+    <div class="ihead"><div class="imain">
+      <div class="eb">${esc(STATUS_LABEL(i.status))}</div>
+      <div class="title"><span class="nw">${esc(i.plate || '—')}</span> · <span class="nw">${esc(i.contract || '—')}</span></div>
+    </div>${badge}</div>
+    ${i.contract ? `<div class="sub">${esc(t('contract_no', { n: i.contract }))}</div>` : ''}
+    <div class="meta">${fmtDate(i.date_out)} → <span class="${late ? 'late' : ''}">${fmtDate(i.date_back)}</span>
+      · ${esc(t('photos_n', { n: i.photos_out }))}${i.status === 'review' || i.status === 'closed' ? ` · ${esc(t('photos_ret_n', { n: i.photos_ret }))}` : ''}</div>
+    ${i.checking_name && (i.status === 'review' || i.status === 'out') ? `<div class="meta">👤 ${esc(t('checking_now', { name: i.checking_name }))}</div>` : ''}
+    ${i.updated_name ? `<div class="meta">${esc(fmtTs(i.updated_at))} · ${esc(i.updated_name)}</div>` : ''}
+    ${btn}
+    ${S.me?.role === 'manager' ? `<button class="linkbtn" data-del="${i.id}" data-name="${esc(i.plate || i.contract || '—')}">${esc(t('remove'))}</button>` : ''}
+  </div>`;
+}
+
+// Manager-only delete straight from a card.
+function bindDeletes(box: HTMLElement, after: () => void) {
+  box.querySelectorAll<HTMLElement>('[data-del]').forEach((b) => (b.onclick = async () => {
+    if (!confirm(t('confirm_delete_protocol', { name: b.dataset.name! }))) return;
+    try { await del(`/api/protocols/${b.dataset.del}`); after(); } catch (e) { toast(errText(e)); }
+  }));
+}
+
+function statTiles(sum: any): string {
+  return `
+    <button class="stat" data-tab="review"><span class="num g">${sum.counts.review ?? 0}</span><span class="lbl">${esc(t('stat_review_short'))}</span></button>
+    <button class="stat" data-tab="out"><span class="num o">${sum.overdue.length}</span><span class="lbl">${esc(t('stat_overdue_short'))}</span></button>`;
 }
 
 let homeOffset = 0;
@@ -290,22 +338,27 @@ function renderPendingSaves() {
   box.innerHTML = saves.map((j) => {
     const b = j.body as any;
     const photos = pending(j.protocolId).filter((x) => x.type === 'photo').length;
-    return `<div class="item pendingitem"><div class="body">
-      <div class="st"><span class="spinmini"></span> ${esc(t('st_sending'))}</div>
+    return `<div class="item pendingitem">
+      <div class="eb"><span class="spinmini"></span> ${esc(t('st_sending'))}</div>
       <div class="title">${esc(b.plate || '—')} · ${esc(b.contract || '—')}</div>
-      <div class="note">${esc(isOffline() ? t('offline_wait') : photos ? t('uploading_n', { n: photos }) : t('saving'))}</div>
-    </div></div>`;
+      <div class="meta">${esc(isOffline() ? t('offline_wait') : photos ? t('uploading_n', { n: photos }) : t('saving'))}</div>
+    </div>`;
   }).join('');
 }
 onQueue((ev) => { if (ev.type === 'change') renderPendingSaves(); });
+
 function screenHome() {
   document.title = 'ACE Protocol';
-  app.innerHTML = `${header(true)}<main>
-    <div class="stats" id="stats"></div>
-    <button class="btn lime xl" data-go="#/handover/new">+ ${esc(t('new_handover'))} · ${S.branch === 'PL' ? 'Polska' : 'Česko'}</button>
-    <button class="btn ghost" data-go="#/return">↩ ${esc(t('return_btn'))}</button>
-    <input id="q" type="search" placeholder="${esc(t('search_ph'))}" style="margin-top:10px" autocapitalize="characters">
-    <div class="tabs" id="tabs"></div>
+  const active = S.tab === 'review' || S.tab === 'closed' ? S.tab : undefined;
+  app.innerHTML = `${header('home', active)}<main>
+    <div class="eyebrow">${esc(t('eyebrow'))}</div>
+    <h1>${esc(t('home_title'))}</h1>
+    <div class="stats" id="stats">${statTiles({ counts: {}, overdue: [] })}</div>
+    <button class="btn lime xl" data-go="#/handover/new">+ ${esc(t('new_handover'))} · ${branchName()}</button>
+    <p class="hint">${esc(t('hint_new'))}</p>
+    <input id="q" type="search" placeholder="${esc(t('search_ph'))}" autocapitalize="characters">
+    <div class="chips" id="tabs"></div>
+    <div class="sect" id="sect"></div>
     <div id="pendingSaves"></div>
     <div id="list"></div>
     <button class="btn ghost small more" id="more" hidden>${esc(t('show_more'))}</button>
@@ -322,27 +375,27 @@ async function renderHomeData(append = false) {
   if (!list) return;
   const qv = ($('#q') as HTMLInputElement).value.trim();
   if (!append) homeOffset = 0;
+  const st = qv || S.tab === 'all' ? '' : `&status=${S.tab}`;
   try {
     const [sum, res] = await Promise.all([
       append ? null : get(`/api/summary?branch=${S.branch}`),
-      get(`/api/protocols?branch=${S.branch}&offset=${homeOffset}&limit=20${qv ? `&q=${encodeURIComponent(qv)}` : `&status=${S.tab}`}`),
+      get(`/api/protocols?branch=${S.branch}&offset=${homeOffset}&limit=20${qv ? `&q=${encodeURIComponent(qv)}` : ''}${st}`),
     ]);
     if (sum) {
-      const chips = (rows: any[]) => rows.slice(0, 6).map((r: any) => `<a href="#/return/${r.id}">${esc(r.plate || r.contract)}</a>`).join('');
-      $('#stats').innerHTML = `
-        <div class="stat ${sum.counts.review ? 'warn' : ''}" data-tab="review"><span class="num">${sum.counts.review}</span><span class="lbl">${esc(t('stat_review'))}</span><span class="chips">${chips(sum.review)}</span></div>
-        <div class="stat ${sum.overdue.length ? 'bad' : ''}" data-tab="out"><span class="num">${sum.overdue.length}</span><span class="lbl">${esc(t('stat_overdue'))}</span><span class="chips">${chips(sum.overdue)}</span></div>`;
-      $('#stats').querySelectorAll<HTMLElement>('.stat').forEach((b) => (b.onclick = (e) => {
-        if ((e.target as HTMLElement).closest('a')) return;
+      $('#stats').innerHTML = statTiles(sum);
+      $('#stats').querySelectorAll<HTMLElement>('.stat').forEach((b) => (b.onclick = () => {
         S.tab = b.dataset.tab as any; ($('#q') as HTMLInputElement).value = ''; renderHomeData();
       }));
-      const tabs: (typeof S.tab)[] = ['saved', 'out', 'review', 'closed'];
-      $('#tabs').innerHTML = tabs.map((k) => `<button class="${k === S.tab && !qv ? 'on' : ''}" data-tab="${k}">${esc(t(`tab_${k}`))} · ${sum.counts[k] ?? 0}</button>`).join('');
+      const total = ['saved', 'out', 'review', 'closed'].reduce((a, k) => a + (sum.counts[k] ?? 0), 0);
+      const tabs: (typeof S.tab)[] = ['all', 'saved', 'out', 'review', 'closed'];
+      $('#tabs').innerHTML = tabs.map((k) => `<button class="${k === S.tab && !qv ? 'on' : ''}" data-tab="${k}">${esc(t(`tab_${k}`))} · ${k === 'all' ? total : sum.counts[k] ?? 0}</button>`).join('');
       $('#tabs').querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab as any; ($('#q') as HTMLInputElement).value = ''; renderHomeData(); }));
+      $('#sect').textContent = `${qv ? t('search_ph').split(':')[0] : S.tab === 'all' ? t('list_all') : t(`tab_${S.tab}`)} · ${branchFlag()} ${branchName()}`;
     }
     const html = res.items.map(itemCard).join('');
     if (append) list.insertAdjacentHTML('beforeend', html);
-    else list.innerHTML = html || `<p class="note">${esc(t('empty'))}</p>`;
+    else list.innerHTML = html || `<p class="empty">${esc(t('empty'))}</p>`;
+    bindDeletes(list, () => renderHomeData());
     renderPendingSaves();
     homeOffset += res.items.length;
     $('#more').hidden = !res.more;
@@ -416,8 +469,9 @@ async function screenHandover(id: string | null) {
   mergePendingShots(pid, shots);
 
   const openDmg = new Set<number>(Object.keys(damages).map(Number));
-  app.innerHTML = `${header()}<main>
-    <h2>${esc(t('handover'))}${p.plate ? ` · ${esc(p.plate)}` : ''} <span class="brtag">${p.branch === 'PL' ? '🇵🇱 Polska' : '🇨🇿 Česko'}</span></h2>
+  app.innerHTML = `${header(undefined, 'out')}<main>
+    <div class="eyebrow">${esc(t('handover'))} · ${p.branch === 'PL' ? '🇵🇱 Polska' : '🇨🇿 Česko'}</div>
+    <h1>${p.plate ? esc(p.plate) : esc(t('new_handover'))}</h1>
     <div class="card">
       <label for="f_out">1. ${esc(t('date_out'))}</label><input type="date" id="f_out" value="${esc(p.date_out || '')}">
       <label for="f_back">2. ${esc(t('date_back'))}</label><input type="date" id="f_back" value="${esc(p.date_back || '')}">
@@ -545,22 +599,30 @@ async function screenHandover(id: string | null) {
 
 // ---------------------------------------------------------------- return
 function screenReturnSearch() {
-  app.innerHTML = `${header(true)}<main>
-    <h2>${esc(t('return_find'))}</h2>
-    <p class="note">${esc(t('return_branch_hint'))}</p>
+  app.innerHTML = `${header('return', 'ret')}<main>
+    <div class="eyebrow">${esc(t('eyebrow'))}</div>
+    <h1>${esc(t('return_title'))}</h1>
+    <div class="stats" id="stats">${statTiles({ counts: {}, overdue: [] })}</div>
+    <div class="infocard">${esc(t('return_info'))}</div>
     <input id="rq" type="search" placeholder="${esc(t('search_ph'))}" autocapitalize="characters">
-    <div id="rlist" style="margin-top:10px"></div></main>`;
+    <div class="sect">${esc(t('awaiting_return'))} · ${branchFlag()} ${branchName()}</div>
+    <div id="rlist"></div></main>`;
   bindHeader(screenReturnSearch);
+  get(`/api/summary?branch=${S.branch}`).then((sum) => {
+    const box = document.getElementById('stats'); if (!box) return;
+    box.innerHTML = statTiles(sum);
+    box.querySelectorAll<HTMLElement>('.stat').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab as any; go('#/home'); }));
+  }).catch(() => {});
   let timer = 0;
   const run = async () => {
     const qv = ($('#rq') as HTMLInputElement).value.trim();
     try {
       const r = await get(`/api/protocols?branch=${S.branch}&status=out,review&limit=30${qv ? `&q=${encodeURIComponent(qv)}` : ''}`);
-      $('#rlist').innerHTML = r.items.length ? r.items.map(itemCard).join('') : `<p class="note">${esc(t('return_none'))}</p>`;
+      $('#rlist').innerHTML = r.items.length ? r.items.map(itemCard).join('') : `<p class="empty">${esc(t('return_none'))}</p>`;
+      bindDeletes($('#rlist'), run);
     } catch (e) { $('#rlist').innerHTML = `<p class="err">${esc(errText(e))}</p>`; }
   };
   $('#rq').oninput = () => { clearTimeout(timer); timer = window.setTimeout(run, 250); };
-  $('#rq').focus();
   void run();
 }
 
@@ -579,9 +641,10 @@ async function screenReturn(id: string) {
   const openDmg = new Set<number>(Object.keys(dmgRet).map(Number));
   let ai: any = p.ai_result;
 
-  app.innerHTML = `${header()}<main>
-    <h2>${esc(t('return_title'))} · ${esc(p.plate)} · ${esc(p.contract)} <span class="brtag">${p.branch === 'PL' ? '🇵🇱 Polska' : '🇨🇿 Česko'}</span></h2>
-    <div class="note" style="margin:-6px 0 10px">${fmtDate(p.date_out)} → ${fmtDate(p.date_back)} · ${esc(p.email || '')}</div>
+  app.innerHTML = `${header(undefined, 'ret')}<main>
+    <div class="eyebrow">${esc(t('return_title'))} · ${p.branch === 'PL' ? '🇵🇱 Polska' : '🇨🇿 Česko'}</div>
+    <h1>${esc(p.plate || '—')} · ${esc(p.contract || '—')}</h1>
+    <div class="meta" style="margin:-4px 0 14px">${fmtDate(p.date_out)} → ${fmtDate(p.date_back)} · ${esc(p.email || '')}</div>
     ${closed ? `<div class="infobox">${esc(t('st_closed'))} · ${esc(fmtTs(p.returned_at))} · <a href="${pdfUrl(p, 'ret')}" target="_blank" rel="noopener">PDF</a></div>` : ''}
     <div class="card"><div class="row">
       <div><label style="margin-top:0" for="r_fuel">${esc(t('fuel'))}</label><input id="r_fuel" value="${esc(p.fuel || '')}" placeholder="3/4" ${closed ? 'disabled' : ''}></div>
@@ -715,9 +778,10 @@ async function screenReturn(id: string) {
 async function screenAdmin(tab: string) {
   if (S.me?.role !== 'manager') return go('#/home');
   const tabs = ['workers', 'contracts', 'backup', 'health'];
-  app.innerHTML = `${header()}<main>
-    <h2>⚙ ${esc(t('management'))}</h2>
-    <div class="tabs">${tabs.map((k) => `<button class="${k === tab ? 'on' : ''}" data-go="#/admin/${k}">${esc(t(`adm_${k}`))}</button>`).join('')}</div>
+  app.innerHTML = `${header(tab === 'workers' ? 'workers' : 'admin')}<main>
+    <div class="eyebrow">${esc(t('management'))}</div>
+    <h1>${esc(t(`adm_${tab}`))}</h1>
+    <div class="chips">${tabs.map((k) => `<button class="${k === tab ? 'on' : ''}" data-go="#/admin/${k}">${esc(t(`adm_${k}`))}</button>`).join('')}</div>
     <div id="adm"></div></main>`;
   bindHeader(() => screenAdmin(tab));
   const box = $('#adm');
@@ -773,7 +837,7 @@ async function admContracts(box: HTMLElement) {
     const r = await get(`/api/protocols?branch=${S.branch}&offset=${offset}&limit=30${qv ? `&q=${encodeURIComponent(qv)}` : ''}`);
     const html = r.items.map((i: any) => `<div class="item"><div class="body">
       <div class="st ${i.status}">${esc(STATUS_LABEL(i.status))}</div>
-      <div class="title">${esc(i.plate || '—')} · ${esc(i.contract || '—')}</div>
+      <div class="title"><span class="nw">${esc(i.plate || '—')}</span> · <span class="nw">${esc(i.contract || '—')}</span></div>
       <div class="note">${fmtDate(i.date_out)} → ${fmtDate(i.date_back)} · ${esc(t('photos_n', { n: i.photos_out }))} · ${esc(i.updated_name || '')}</div>
       <div class="row">
         <a class="btn ghost small" style="text-align:center;line-height:40px;text-decoration:none" href="${pdfUrl(i, i.status === 'closed' || i.status === 'review' ? 'ret' : 'out')}" target="_blank" rel="noopener">PDF</a>

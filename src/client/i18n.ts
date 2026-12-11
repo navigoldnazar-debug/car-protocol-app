@@ -1,10 +1,11 @@
 import type { Lang } from '../shared/zones';
 
-export const LANG_LABELS: Record<Lang, string> = { cs: 'CZ', en: 'EN', pl: 'PL', ru: 'RU' };
+export const LANG_LABELS: Record<Lang, string> = { cs: 'CS', en: 'EN', pl: 'PL', ru: 'RU' };
 
 type Dict = Record<string, string>;
 
 const ru: Dict = {
+  eyebrow: 'Проверка автомобилей', nav_protocols: 'Протоколы', home_title: 'История протоколов', tab_all: 'Все', list_all: 'Все протоколы', hint_new: 'Протокол можно заполнить и сохранить заранее — когда клиент приедет, останется только сфотографировать машину.', return_info: 'Машину привезли из другой страны? Переключите филиал выше — там найдётся её протокол и фото.', awaiting_return: 'Ожидают возврата', late_badge: 'После срока', contract_no: 'Номер договора {n}', stat_review_short: 'Ждут проверки', stat_overdue_short: 'Возвраты после срока', nav_history: 'Завершённые',
   tagline: 'Протоколы выдачи и возврата автомобилей',
   st_sending: 'ОТПРАВЛЯЕТСЯ', saved_local: 'Сохранено ✓', 
   stat_review: 'Ждут проверки', stat_overdue: 'Возвраты после срока',
@@ -60,6 +61,7 @@ const ru: Dict = {
 };
 
 const cs: Dict = {
+  eyebrow: 'Kontrola vozidel', nav_protocols: 'Protokoly', home_title: 'Historie protokolů', tab_all: 'Vše', list_all: 'Všechny protokoly', hint_new: 'Protokol lze vyplnit a uložit předem — když klient přijede, zbývá jen vyfotit auto.', return_info: 'Auto přijelo z jiné země? Přepněte pobočku nahoře — najdete tam jeho protokol a fotky.', awaiting_return: 'Čeká na vrácení', late_badge: 'Po termínu', contract_no: 'Číslo smlouvy {n}', stat_review_short: 'Čeká na kontrolu', stat_overdue_short: 'Vrácení po termínu', nav_history: 'Dokončené',
   tagline: 'Protokoly výdeje a vrácení vozidel',
   st_sending: 'ODESÍLÁ SE', saved_local: 'Uloženo ✓', 
   stat_review: 'Čeká na kontrolu', stat_overdue: 'Vrácení po termínu',
@@ -115,6 +117,7 @@ const cs: Dict = {
 };
 
 const pl: Dict = {
+  eyebrow: 'Kontrola pojazdów', nav_protocols: 'Protokoły', home_title: 'Historia protokołów', tab_all: 'Wszystkie', list_all: 'Wszystkie protokoły', hint_new: 'Protokół można wypełnić i zapisać wcześniej — gdy klient przyjedzie, zostaną tylko zdjęcia auta.', return_info: 'Auto przyjechało z innego kraju? Przełącz oddział wyżej — tam znajdziesz jego protokół i zdjęcia.', awaiting_return: 'Czeka na zwrot', late_badge: 'Po terminie', contract_no: 'Numer umowy {n}', stat_review_short: 'Czeka na sprawdzenie', stat_overdue_short: 'Zwroty po terminie', nav_history: 'Zakończone',
   tagline: 'Protokoły wydania i zwrotu pojazdów',
   st_sending: 'WYSYŁANIE', saved_local: 'Zapisano ✓', 
   stat_review: 'Czeka na kontrolę', stat_overdue: 'Zwroty po terminie',
@@ -170,6 +173,7 @@ const pl: Dict = {
 };
 
 const en: Dict = {
+  eyebrow: 'Vehicle inspection', nav_protocols: 'Protocols', home_title: 'Protocol history', tab_all: 'All', list_all: 'All protocols', hint_new: 'You can fill in and save a protocol in advance — when the client arrives, only the photos are left.', return_info: 'Car came from the other country? Switch the branch above — its protocol and photos are there.', awaiting_return: 'Awaiting return', late_badge: 'Overdue', contract_no: 'Contract no. {n}', stat_review_short: 'Awaiting check', stat_overdue_short: 'Overdue returns', nav_history: 'Completed',
   tagline: 'Vehicle handover and return protocols',
   st_sending: 'SENDING', saved_local: 'Saved ✓', 
   stat_review: 'Awaiting check', stat_overdue: 'Overdue returns',
