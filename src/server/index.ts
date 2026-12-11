@@ -13,7 +13,18 @@ import { adminRoutes } from './admin.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 async function main() {
-  await migrate(path.join(root, 'migrations'));
+  if (!process.env.DATABASE_URL) {
+    console.error('DATABASE_URL is not set. Add a PostgreSQL database and set DATABASE_URL (see README).');
+  }
+  // the database may start a few seconds after the app on first deploy: retry for ~1 minute
+  for (let attempt = 1; ; attempt++) {
+    try { await migrate(path.join(root, 'migrations')); break; }
+    catch (e: any) {
+      console.error(`database not reachable (attempt ${attempt}): ${e?.message || e}`);
+      if (attempt >= 12) throw e;
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
 
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL || 'info' }, bodyLimit: 2 * 1024 * 1024, trustProxy: true });
   await app.register(cookie);
