@@ -21,7 +21,7 @@ export const config = {
   mailProvider: env('MAIL_PROVIDER', 'resend') as 'resend' | 'sendgrid' | 'log',
   mailApiKey: env('MAIL_API_KEY'),
   mailFrom: env('MAIL_FROM'),
-  companyName: env('COMPANY_NAME', 'Car Protocol'),
+  companyName: env('COMPANY_NAME', 'ACE Protocol'),
   // Optional: enables the «Let AI check the photos» button
   anthropicApiKey: env('ANTHROPIC_API_KEY'),
   aiModel: env('AI_MODEL', 'claude-opus-5-5'),

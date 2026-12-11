@@ -5,6 +5,8 @@ export const LANG_LABELS: Record<Lang, string> = { cs: 'CZ', en: 'EN', pl: 'PL',
 type Dict = Record<string, string>;
 
 const ru: Dict = {
+  st_sending: 'ОТПРАВЛЯЕТСЯ', saved_local: 'Сохранено ✓', 
+  stat_review: 'Ждут проверки', stat_overdue: 'Возвраты после срока',
   photo_lost: 'Фото «{zone}» не сохранилось на телефоне — переснимите его', offline_wait: 'Нет связи: фото сохранены на телефоне и загрузятся сами', uploading_n: 'Загружается фото: {n}. Можно продолжать работу.',
   branch: 'Филиал', theme: 'Тема', currency: 'Валюта', management: 'Управление', logout: 'Выйти',
   logout_pending: 'Ещё не все фото загружены. Если выйти, они загрузятся после следующего входа. Выйти?',
@@ -12,7 +14,7 @@ const ru: Dict = {
   setup_title: 'Первый запуск: аккаунт менеджера', setup_warn: 'Восстановления пароля менеджера нет. Запишите пароль и сохраните его.',
   your_name: 'Ваше имя', username: 'Логин', password: 'Пароль', password_again: 'Пароль ещё раз', create_manager: 'Создать аккаунт менеджера',
   pw_short: 'Пароль минимум 6 символов', pw_mismatch: 'Пароли не совпадают', login: 'Войти', bad_login: 'Неверный логин или пароль',
-  new_handover: 'Новая выдача', return_btn: 'Return / возврат', search_ph: 'Поиск: номер машины или договора', show_more: 'Показать ещё', empty: 'Пусто.',
+  new_handover: 'Новая выдача', return_btn: 'Возврат', search_ph: 'Поиск: номер машины или договора', show_more: 'Показать ещё', empty: 'Пусто.',
   tab_saved: 'Сохранённые', tab_out: 'Выданные', tab_review: 'Ждёт проверки', tab_closed: 'Завершённые',
   st_saved: 'СОХРАНЁН (НЕ ВСЕ ФОТО)', st_out: 'ВЫДАНА', st_review: 'ЖДЁТ ПРОВЕРКИ', st_closed: 'ЗАВЕРШЁН', st_draft: 'ЧЕРНОВИК',
   warn_review: '{n} протоколов ожидают проверки', warn_overdue: '{n} возвратов после срока нужно завершить',
@@ -29,7 +31,7 @@ const ru: Dict = {
   saved_to_saved: 'Сохранено в «Сохранённые»: фото {n}/24. Выданной машина станет, когда будут все 24 фото.',
   mail_not_sent: 'Письмо не отправлено', mail_no_email: 'нет e-mail клиента', mail_mail_not_configured: 'почта не настроена на сервере',
   mail_photos_missing: 'сначала нужны все 24 фото',
-  return_find: 'Return — найти машину', return_branch_hint: 'Ищется в филиале, выбранном сверху. Машину из Польши, возвращённую в Чехии, ищите под «Polska», и наоборот.',
+  return_find: 'Возврат — найти машину', return_branch_hint: 'Ищется в филиале, выбранном сверху. Машину из Польши, возвращённую в Чехии, ищите под «Polska», и наоборот.',
   return_none: 'Ничего не найдено в этом филиале. Попробуйте переключить Česko / Polska сверху.',
   return_title: 'Возврат', fuel: 'Топливо', km: 'Пробег, км', ai_btn: 'Пусть AI разберёт фото', col_out: 'ВЫДАЧА', col_ret: 'ВОЗВРАТ',
   no_photo: 'нет фото', shoot: 'снять', view: 'Посмотреть', at_handover: 'При выдаче', at_return: 'При возврате',
@@ -57,6 +59,8 @@ const ru: Dict = {
 };
 
 const cs: Dict = {
+  st_sending: 'ODESÍLÁ SE', saved_local: 'Uloženo ✓', 
+  stat_review: 'Čeká na kontrolu', stat_overdue: 'Vrácení po termínu',
   photo_lost: 'Fotka „{zone}“ se v telefonu neuložila — vyfoťte ji znovu', offline_wait: 'Bez připojení: fotky jsou v telefonu a nahrají se samy', uploading_n: 'Nahrává se fotek: {n}. Můžete pokračovat.',
   branch: 'Pobočka', theme: 'Motiv', currency: 'Měna', management: 'Správa', logout: 'Odhlásit',
   logout_pending: 'Ještě se nenahrály všechny fotky. Po odhlášení se nahrají po dalším přihlášení. Odhlásit?',
@@ -64,7 +68,7 @@ const cs: Dict = {
   setup_title: 'První spuštění: účet manažera', setup_warn: 'Heslo manažera nelze obnovit. Zapište si ho a uschovejte.',
   your_name: 'Vaše jméno', username: 'Přihlašovací jméno', password: 'Heslo', password_again: 'Heslo znovu', create_manager: 'Vytvořit účet manažera',
   pw_short: 'Heslo musí mít alespoň 6 znaků', pw_mismatch: 'Hesla se neshodují', login: 'Přihlásit', bad_login: 'Špatné jméno nebo heslo',
-  new_handover: 'Nový výdej', return_btn: 'Return / vrácení', search_ph: 'Hledat: SPZ nebo číslo smlouvy', show_more: 'Zobrazit další', empty: 'Prázdné.',
+  new_handover: 'Nový výdej', return_btn: 'Vrácení', search_ph: 'Hledat: SPZ nebo číslo smlouvy', show_more: 'Zobrazit další', empty: 'Prázdné.',
   tab_saved: 'Uložené', tab_out: 'Vydané', tab_review: 'Čeká na kontrolu', tab_closed: 'Dokončené',
   st_saved: 'ULOŽENO (NE VŠECHNY FOTKY)', st_out: 'VYDÁNO', st_review: 'ČEKÁ NA KONTROLU', st_closed: 'DOKONČENO', st_draft: 'KONCEPT',
   warn_review: '{n} protokolů čeká na kontrolu', warn_overdue: '{n} vrácení po termínu je třeba dokončit',
@@ -81,7 +85,7 @@ const cs: Dict = {
   saved_to_saved: 'Uloženo do „Uložené“: fotky {n}/24. Vůz bude vydán, až bude všech 24 fotek.',
   mail_not_sent: 'E-mail neodeslán', mail_no_email: 'chybí e-mail klienta', mail_mail_not_configured: 'pošta není na serveru nastavena',
   mail_photos_missing: 'nejdřív je potřeba všech 24 fotek',
-  return_find: 'Return — najít vůz', return_branch_hint: 'Hledá se v pobočce vybrané nahoře. Vůz z Polska vrácený v Česku hledejte pod „Polska“ a naopak.',
+  return_find: 'Vrácení — najít vůz', return_branch_hint: 'Hledá se v pobočce vybrané nahoře. Vůz z Polska vrácený v Česku hledejte pod „Polska“ a naopak.',
   return_none: 'V této pobočce nic nenalezeno. Zkuste nahoře přepnout Česko / Polska.',
   return_title: 'Vrácení', fuel: 'Palivo', km: 'Stav km', ai_btn: 'Ať AI zkontroluje fotky', col_out: 'VÝDEJ', col_ret: 'VRÁCENÍ',
   no_photo: 'bez fotky', shoot: 'vyfotit', view: 'Zobrazit', at_handover: 'Při výdeji', at_return: 'Při vrácení',
@@ -109,6 +113,8 @@ const cs: Dict = {
 };
 
 const pl: Dict = {
+  st_sending: 'WYSYŁANIE', saved_local: 'Zapisano ✓', 
+  stat_review: 'Czeka na kontrolę', stat_overdue: 'Zwroty po terminie',
   photo_lost: 'Zdjęcie „{zone}” nie zapisało się w telefonie — zrób je ponownie', offline_wait: 'Brak połączenia: zdjęcia są w telefonie i wyślą się same', uploading_n: 'Wysyłanie zdjęć: {n}. Możesz dalej pracować.',
   branch: 'Oddział', theme: 'Motyw', currency: 'Waluta', management: 'Zarządzanie', logout: 'Wyloguj',
   logout_pending: 'Nie wszystkie zdjęcia są wysłane. Wyślą się po następnym zalogowaniu. Wylogować?',
@@ -116,7 +122,7 @@ const pl: Dict = {
   setup_title: 'Pierwsze uruchomienie: konto menedżera', setup_warn: 'Hasła menedżera nie można odzyskać. Zapisz je i przechowuj.',
   your_name: 'Twoje imię', username: 'Login', password: 'Hasło', password_again: 'Powtórz hasło', create_manager: 'Utwórz konto menedżera',
   pw_short: 'Hasło musi mieć co najmniej 6 znaków', pw_mismatch: 'Hasła się różnią', login: 'Zaloguj', bad_login: 'Zły login lub hasło',
-  new_handover: 'Nowe wydanie', return_btn: 'Return / zwrot', search_ph: 'Szukaj: nr rejestracyjny lub umowy', show_more: 'Pokaż więcej', empty: 'Pusto.',
+  new_handover: 'Nowe wydanie', return_btn: 'Zwrot', search_ph: 'Szukaj: nr rejestracyjny lub umowy', show_more: 'Pokaż więcej', empty: 'Pusto.',
   tab_saved: 'Zapisane', tab_out: 'Wydane', tab_review: 'Czeka na kontrolę', tab_closed: 'Zakończone',
   st_saved: 'ZAPISANY (NIE WSZYSTKIE ZDJĘCIA)', st_out: 'WYDANY', st_review: 'CZEKA NA KONTROLĘ', st_closed: 'ZAKOŃCZONY', st_draft: 'SZKIC',
   warn_review: '{n} protokołów czeka na kontrolę', warn_overdue: '{n} zwrotów po terminie trzeba zakończyć',
@@ -133,7 +139,7 @@ const pl: Dict = {
   saved_to_saved: 'Zapisano w „Zapisane”: zdjęcia {n}/24. Auto będzie wydane, gdy będą wszystkie 24 zdjęcia.',
   mail_not_sent: 'E-mail nie wysłany', mail_no_email: 'brak e-maila klienta', mail_mail_not_configured: 'poczta nie jest skonfigurowana na serwerze',
   mail_photos_missing: 'najpierw potrzebne są wszystkie 24 zdjęcia',
-  return_find: 'Return — znajdź auto', return_branch_hint: 'Szukanie w oddziale wybranym u góry. Auto z Czech zwrócone w Polsce szukaj pod „Česko” i odwrotnie.',
+  return_find: 'Zwrot — znajdź auto', return_branch_hint: 'Szukanie w oddziale wybranym u góry. Auto z Czech zwrócone w Polsce szukaj pod „Česko” i odwrotnie.',
   return_none: 'Nic nie znaleziono w tym oddziale. Przełącz u góry Česko / Polska.',
   return_title: 'Zwrot', fuel: 'Paliwo', km: 'Przebieg, km', ai_btn: 'Niech AI sprawdzi zdjęcia', col_out: 'WYDANIE', col_ret: 'ZWROT',
   no_photo: 'brak zdjęcia', shoot: 'zrób zdjęcie', view: 'Pokaż', at_handover: 'Przy wydaniu', at_return: 'Przy zwrocie',
@@ -161,6 +167,8 @@ const pl: Dict = {
 };
 
 const en: Dict = {
+  st_sending: 'SENDING', saved_local: 'Saved ✓', 
+  stat_review: 'Awaiting check', stat_overdue: 'Overdue returns',
   photo_lost: 'Photo "{zone}" was lost on the phone — please retake it', offline_wait: 'Offline: photos are kept on the phone and will upload automatically', uploading_n: 'Uploading photos: {n}. You can keep working.',
   branch: 'Branch', theme: 'Theme', currency: 'Currency', management: 'Management', logout: 'Log out',
   logout_pending: 'Some photos are not uploaded yet. They will upload after the next login. Log out?',

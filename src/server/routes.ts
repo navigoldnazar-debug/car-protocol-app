@@ -207,8 +207,7 @@ export async function routes(app: FastifyInstance) {
 
     const photoId = crypto.randomUUID();
     const base = `protocols/${id}/${side}-${zone}-${kind}-${photoId}`;
-    await storage.put(`${base}.jpg`, files.full, 'image/jpeg');
-    await storage.put(`${base}-t.jpg`, files.thumb, 'image/jpeg');
+    await Promise.all([storage.put(`${base}.jpg`, files.full, 'image/jpeg'), storage.put(`${base}-t.jpg`, files.thumb, 'image/jpeg')]);
     const old = await one('SELECT key_full, key_thumb FROM photos WHERE protocol_id = $1 AND side = $2 AND zone = $3 AND kind = $4', [id, side, zone, kind]);
     await q(
       `INSERT INTO photos (id, protocol_id, side, zone, kind, key_full, key_thumb, taken_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)

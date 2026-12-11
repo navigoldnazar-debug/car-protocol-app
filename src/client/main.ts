@@ -108,31 +108,45 @@ function updateUploadBadge() {
 }
 
 // ---------------------------------------------------------------- layout
-function header(): string {
+function header(withControls = false): string {
   const me = S.me!;
   const initials = me.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   return `<header>
-    <span class="logo" data-go="#/home">🚗<span class="lt"> Car Protocol</span></span>
+    <span class="brand" data-go="#/home">ACE <b>Protocol</b></span>
+    <span class="hsp"></span>
     <button id="upbadge" class="up" hidden></button>
-    <select id="h_branch" aria-label="${esc(t('branch'))}"><option value="CZ">Česko</option><option value="PL">Polska</option></select>
-    <select id="h_lang" aria-label="Language">${LANGS.map((l) => `<option value="${l}">${LANG_LABELS[l]}</option>`).join('')}</select>
-    <button id="h_theme" aria-label="${esc(t('theme'))}">☀ / ☾</button>
-    <select id="h_cur" aria-label="${esc(t('currency'))}"><option>CZK</option><option>PLN</option></select>
+    <select id="h_cur" class="hsel" aria-label="${esc(t('currency'))}"><option>CZK</option><option>PLN</option></select>
     <button id="h_me" class="who" title="${esc(me.name)}">${esc(initials)}</button>
-  </header>`;
+  </header>
+  ${withControls ? `<div class="subbar">
+    <div class="seg big" id="h_branch">
+      <button data-v="CZ" class="${S.branch === 'CZ' ? 'on' : ''}">🇨🇿 Česko</button>
+      <button data-v="PL" class="${S.branch === 'PL' ? 'on' : ''}">🇵🇱 Polska</button>
+    </div>
+    <div class="subrow">
+      <div class="seg" id="h_lang">${LANGS.map((l) => `<button data-v="${l}" class="${l === lang() ? 'on' : ''}">${LANG_LABELS[l]}</button>`).join('')}</div>
+      <div class="seg" id="h_theme" aria-label="${esc(t('theme'))}">
+        <button data-v="light" class="${isDark() ? '' : 'on'}">☀</button><button data-v="dark" class="${isDark() ? 'on' : ''}">☾</button>
+      </div>
+    </div>
+  </div>` : ''}`;
 }
+const isDark = () => document.documentElement.classList.contains('dark');
 
 function bindHeader(rerender: () => void) {
-  const br = $<HTMLSelectElement>('#h_branch'); br.value = S.branch;
-  br.onchange = () => { S.branch = br.value as any; setPref('cp_branch', S.branch); rerender(); };
-  const lg = $<HTMLSelectElement>('#h_lang'); lg.value = lang();
-  lg.onchange = () => { setLang(lg.value as Lang); rerender(); };
+  const seg = (id: string, fn: (v: string) => void) => {
+    const el = document.getElementById(id);
+    el?.querySelectorAll<HTMLElement>('button[data-v]').forEach((b) => (b.onclick = () => fn(b.dataset.v!)));
+  };
+  seg('h_branch', (v) => { S.branch = v as any; setPref('cp_branch', S.branch); rerender(); });
+  seg('h_lang', (v) => { setLang(v as Lang); rerender(); });
+  seg('h_theme', (v) => {
+    document.documentElement.classList.toggle('dark', v === 'dark');
+    setPref('cp_theme', v);
+    document.querySelectorAll('#h_theme button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.v === v));
+  });
   const cu = $<HTMLSelectElement>('#h_cur'); cu.value = S.currency;
   cu.onchange = () => { S.currency = cu.value; setPref('cp_currency', S.currency); };
-  $('#h_theme').onclick = () => {
-    const dark = document.documentElement.classList.toggle('dark');
-    setPref('cp_theme', dark ? 'dark' : 'light');
-  };
   $('#h_me').onclick = (e) => {
     e.stopPropagation();
     const old = document.querySelector('.menu'); if (old) { old.remove(); return; }
@@ -193,8 +207,8 @@ window.addEventListener('hashchange', route);
 
 // ---------------------------------------------------------------- setup / login
 function screenSetup() {
-  document.title = 'Car Protocol';
-  app.innerHTML = `<main><h2>🚗 ${esc(t('setup_title'))}</h2>
+  document.title = 'ACE Protocol';
+  app.innerHTML = `<main><div class="loginbrand">ACE <b>Protocol</b></div><h2>${esc(t('setup_title'))}</h2>
     <div class="card">
       <div class="infobox">${esc(t('setup_warn'))}</div>
       <label>${esc(t('your_name'))}</label><input id="s_name" autocomplete="name">
@@ -219,7 +233,7 @@ function screenSetup() {
 }
 
 function screenLogin() {
-  app.innerHTML = `<main><h2>🚗 Car Protocol</h2>
+  app.innerHTML = `<main><div class="loginbrand">ACE <b>Protocol</b></div>
     <form class="card" id="l_form">
       <label>${esc(t('username'))}</label><input id="l_user" autocapitalize="none" autocomplete="username" required>
       <label>${esc(t('password'))}</label><input id="l_pw" type="password" autocomplete="current-password" required>
@@ -261,16 +275,32 @@ function itemCard(i: any): string {
 }
 
 let homeOffset = 0;
+
+// Saves still on the way to the server show up at once, so nothing looks lost.
+function renderPendingSaves() {
+  const box = document.getElementById('pendingSaves');
+  if (!box) return;
+  const saves = pending().filter((j) => j.type === 'save' && (j.body as any)?.branch === S.branch) as (Job & { type: 'save' })[];
+  box.innerHTML = saves.map((j) => {
+    const b = j.body as any;
+    const photos = pending(j.protocolId).filter((x) => x.type === 'photo').length;
+    return `<div class="item pendingitem"><div class="body">
+      <div class="st"><span class="spinmini"></span> ${esc(t('st_sending'))}</div>
+      <div class="title">${esc(b.plate || '—')} · ${esc(b.contract || '—')}</div>
+      <div class="note">${esc(isOffline() ? t('offline_wait') : photos ? t('uploading_n', { n: photos }) : t('saving'))}</div>
+    </div></div>`;
+  }).join('');
+}
+onQueue((ev) => { if (ev.type === 'change') renderPendingSaves(); });
 function screenHome() {
-  document.title = 'Car Protocol';
-  app.innerHTML = `${header()}<main>
-    <div id="warn"></div>
-    <div class="row">
-      <button class="btn dark" data-go="#/handover/new">+ ${esc(t('new_handover'))}</button>
-      <button class="btn ghost" data-go="#/return">${esc(t('return_btn'))}</button>
-    </div>
-    <input id="q" type="search" placeholder="${esc(t('search_ph'))}" style="margin-top:8px" autocapitalize="characters">
+  document.title = 'ACE Protocol';
+  app.innerHTML = `${header(true)}<main>
+    <div class="stats" id="stats"></div>
+    <button class="btn lime xl" data-go="#/handover/new">+ ${esc(t('new_handover'))} · ${S.branch === 'PL' ? 'Polska' : 'Česko'}</button>
+    <button class="btn ghost" data-go="#/return">↩ ${esc(t('return_btn'))}</button>
+    <input id="q" type="search" placeholder="${esc(t('search_ph'))}" style="margin-top:10px" autocapitalize="characters">
     <div class="tabs" id="tabs"></div>
+    <div id="pendingSaves"></div>
     <div id="list"></div>
     <button class="btn ghost small more" id="more" hidden>${esc(t('show_more'))}</button>
   </main>`;
@@ -292,10 +322,14 @@ async function renderHomeData(append = false) {
       get(`/api/protocols?branch=${S.branch}&offset=${homeOffset}&limit=20${qv ? `&q=${encodeURIComponent(qv)}` : `&status=${S.tab}`}`),
     ]);
     if (sum) {
-      const w: string[] = [];
-      if (sum.review.length) w.push(`<div class="warnbox">⚠ ${esc(t('warn_review', { n: sum.counts.review }))}: ${sum.review.map((r: any) => `<a href="#/return/${r.id}">${esc(r.plate || r.contract)}</a>`).join(', ')}</div>`);
-      if (sum.overdue.length) w.push(`<div class="warnbox">⏰ ${esc(t('warn_overdue', { n: sum.overdue.length }))}: ${sum.overdue.map((r: any) => `<a href="#/return/${r.id}">${esc(r.plate || r.contract)}</a>`).join(', ')}</div>`);
-      $('#warn').innerHTML = w.join('');
+      const chips = (rows: any[]) => rows.slice(0, 6).map((r: any) => `<a href="#/return/${r.id}">${esc(r.plate || r.contract)}</a>`).join('');
+      $('#stats').innerHTML = `
+        <div class="stat ${sum.counts.review ? 'warn' : ''}" data-tab="review"><span class="num">${sum.counts.review}</span><span class="lbl">${esc(t('stat_review'))}</span><span class="chips">${chips(sum.review)}</span></div>
+        <div class="stat ${sum.overdue.length ? 'bad' : ''}" data-tab="out"><span class="num">${sum.overdue.length}</span><span class="lbl">${esc(t('stat_overdue'))}</span><span class="chips">${chips(sum.overdue)}</span></div>`;
+      $('#stats').querySelectorAll<HTMLElement>('.stat').forEach((b) => (b.onclick = (e) => {
+        if ((e.target as HTMLElement).closest('a')) return;
+        S.tab = b.dataset.tab as any; ($('#q') as HTMLInputElement).value = ''; renderHomeData();
+      }));
       const tabs: (typeof S.tab)[] = ['saved', 'out', 'review', 'closed'];
       $('#tabs').innerHTML = tabs.map((k) => `<button class="${k === S.tab && !qv ? 'on' : ''}" data-tab="${k}">${esc(t(`tab_${k}`))} · ${sum.counts[k] ?? 0}</button>`).join('');
       $('#tabs').querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab as any; ($('#q') as HTMLInputElement).value = ''; renderHomeData(); }));
@@ -303,6 +337,7 @@ async function renderHomeData(append = false) {
     const html = res.items.map(itemCard).join('');
     if (append) list.insertAdjacentHTML('beforeend', html);
     else list.innerHTML = html || `<p class="note">${esc(t('empty'))}</p>`;
+    renderPendingSaves();
     homeOffset += res.items.length;
     $('#more').hidden = !res.more;
   } catch (e) {
@@ -319,13 +354,13 @@ const shotSrc = (s?: Shot, size: 'thumb' | 'full' = 'thumb') => (s?.local ? s.lo
 const isPending = (protocolId: string, side: string, zone: number, kind: string) =>
   pending(protocolId).some((j) => j.type === 'photo' && j.side === side && j.zone === zone && j.kind === kind);
 
-async function takePhoto(file: File, protocolId: string, side: 'out' | 'ret', zone: number, kind: 'main' | 'close', shots: Shots) {
+async function takePhoto(file: File, protocolId: string, side: 'out' | 'ret', zone: number, kind: 'main' | 'close', shots: Shots, branch: string) {
   try {
     const { full, thumb } = await compress(file);
     const k = key(side, zone, kind);
     if (shots[k]?.local) URL.revokeObjectURL(shots[k].local!);
     shots[k] = { ...shots[k], local: URL.createObjectURL(thumb) };
-    await enqueue({ type: 'photo', protocolId, side, zone, kind, branch: S.branch, full, thumb });
+    await enqueue({ type: 'photo', protocolId, side, zone, kind, branch, full, thumb });
   } catch {
     toast(t('photo_error'));
   }
@@ -371,13 +406,12 @@ async function screenHandover(id: string | null) {
   drafts.set(pid, { p, damages });
   {
     if (p.status === 'review' || p.status === 'closed') return go(`#/return/${pid}`);
-    if (p.status !== 'new' && p.branch && p.branch !== S.branch) { S.branch = p.branch; setPref('cp_branch', S.branch); }
   }
   mergePendingShots(pid, shots);
 
   const openDmg = new Set<number>(Object.keys(damages).map(Number));
   app.innerHTML = `${header()}<main>
-    <h2>${esc(t('handover'))}${p.plate ? ` · ${esc(p.plate)}` : ''}</h2>
+    <h2>${esc(t('handover'))}${p.plate ? ` · ${esc(p.plate)}` : ''} <span class="brtag">${p.branch === 'PL' ? '🇵🇱 Polska' : '🇨🇿 Česko'}</span></h2>
     <div class="card">
       <label for="f_out">1. ${esc(t('date_out'))}</label><input type="date" id="f_out" value="${esc(p.date_out || '')}">
       <label for="f_back">2. ${esc(t('date_back'))}</label><input type="date" id="f_back" value="${esc(p.date_back || '')}">
@@ -396,7 +430,7 @@ async function screenHandover(id: string | null) {
   </main>
   <div class="bottom"><div class="inner">
     <button class="btn ghost" id="h_save">${esc(t('save'))}</button>
-    <button class="btn green" id="h_send">${esc(t('save_send'))}</button>
+    <button class="btn lime" id="h_send">${esc(t('save_send'))}</button>
   </div></div>`;
   bindHeader(() => { readForm(); route(); });
   const sig = new SigPad($('#h_sig') as HTMLCanvasElement, p.sig_out);
@@ -456,14 +490,14 @@ async function screenHandover(id: string | null) {
     const close = el.closest('[data-close]') as HTMLElement | null;
     if (close) {
       const z = Number(close.dataset.close);
-      return openCamera(async (f) => { await takePhoto(f, pid, 'out', z, 'close', shots); renderRows(); });
+      return openCamera(async (f) => { await takePhoto(f, pid, 'out', z, 'close', shots, p.branch); renderRows(); });
     }
     if (el.closest('.dmg')) return;
     const row = el.closest('[data-shoot]') as HTMLElement | null;
     if (row) {
       const z = Number(row.dataset.shoot);
       openCamera(async (f) => {
-        await takePhoto(f, pid, 'out', z, 'main', shots);
+        await takePhoto(f, pid, 'out', z, 'main', shots, p.branch);
         renderRows();
         const nx = nextMissing();
         if (nx) setTimeout(() => document.getElementById(`hz${nx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
@@ -489,14 +523,14 @@ async function screenHandover(id: string | null) {
     if (p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) { toast(t('err_bad_email')); $('#f_email').focus(); return; }
     if (send && !p.email) { toast(t('need_email')); $('#f_email').focus(); return; }
     const body = {
-      branch: S.branch, dateOut: p.date_out, dateBack: p.date_back, plate: p.plate, contract: p.contract, email: p.email,
+      branch: p.branch || S.branch, dateOut: p.date_out, dateBack: p.date_back, plate: p.plate, contract: p.contract, email: p.email,
       sig: sig.data(), damages: Object.entries(damages).map(([zone, note]) => ({ zone: Number(zone), note })), send,
     };
     await enqueue({ type: 'save', protocolId: pid, method: 'PUT', url: `/api/protocols/${pid}/handover`, body, what: 'handover' });
     drafts.delete(pid);
     const n = Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).filter(has).length;
     S.tab = n === ZONE_COUNT ? 'out' : 'saved';
-    toast(navigator.onLine ? t('saving') : t('saving_offline'));
+    toast(navigator.onLine ? t('saved_local') : t('saving_offline'));
     go('#/home');
   };
   $('#h_save').onclick = () => save(false);
@@ -505,7 +539,7 @@ async function screenHandover(id: string | null) {
 
 // ---------------------------------------------------------------- return
 function screenReturnSearch() {
-  app.innerHTML = `${header()}<main>
+  app.innerHTML = `${header(true)}<main>
     <h2>${esc(t('return_find'))}</h2>
     <p class="note">${esc(t('return_branch_hint'))}</p>
     <input id="rq" type="search" placeholder="${esc(t('search_ph'))}" autocapitalize="characters">
@@ -529,7 +563,6 @@ async function screenReturn(id: string) {
   try { r = await get(`/api/protocols/${id}`); } catch (e) { toast(errText(e)); return go('#/home'); }
   const p = r.protocol;
   if (p.status === 'saved' || p.status === 'draft') return go(`#/handover/${id}`);
-  if (p.branch !== S.branch) { S.branch = p.branch; setPref('cp_branch', S.branch); }
   const closed = p.status === 'closed';
   if (!closed) post(`/api/protocols/${id}/check`).catch(() => {});
   const shots: Shots = {};
@@ -541,7 +574,7 @@ async function screenReturn(id: string) {
   let ai: any = p.ai_result;
 
   app.innerHTML = `${header()}<main>
-    <h2>${esc(t('return_title'))} · ${esc(p.plate)} · ${esc(p.contract)}</h2>
+    <h2>${esc(t('return_title'))} · ${esc(p.plate)} · ${esc(p.contract)} <span class="brtag">${p.branch === 'PL' ? '🇵🇱 Polska' : '🇨🇿 Česko'}</span></h2>
     <div class="note" style="margin:-6px 0 10px">${fmtDate(p.date_out)} → ${fmtDate(p.date_back)} · ${esc(p.email || '')}</div>
     ${closed ? `<div class="infobox">${esc(t('st_closed'))} · ${esc(fmtTs(p.returned_at))} · <a href="/api/protocols/${id}/pdf?kind=ret" target="_blank" rel="noopener">PDF</a></div>` : ''}
     <div class="card"><div class="row">
@@ -561,7 +594,7 @@ async function screenReturn(id: string) {
   </main>
   ${closed ? '' : `<div class="bottom"><div class="inner">
     <button class="btn ghost" id="r_save">${esc(t('save'))}</button>
-    <button class="btn green" id="r_finish">${esc(t('finish_pdf'))}</button>
+    <button class="btn lime" id="r_finish">${esc(t('finish_pdf'))}</button>
   </div></div>`}`;
   bindHeader(() => route());
   const sig = new SigPad($('#r_sig') as HTMLCanvasElement, p.sig_ret);
@@ -619,12 +652,12 @@ async function screenReturn(id: string) {
     const off = el.closest('[data-dmgoff]') as HTMLElement | null;
     if (off) { const z = Number(off.dataset.dmgoff); delete dmgRet[z]; openDmg.delete(z); delete shots[key('ret', z, 'close')]; renderRows(); return; }
     const close = el.closest('[data-close]') as HTMLElement | null;
-    if (close) { const z = Number(close.dataset.close); return openCamera(async (f) => { await takePhoto(f, id, 'ret', z, 'close', shots); renderRows(); }); }
+    if (close) { const z = Number(close.dataset.close); return openCamera(async (f) => { await takePhoto(f, id, 'ret', z, 'close', shots, p.branch); renderRows(); }); }
     const sh = el.closest('[data-shoot]') as HTMLElement | null;
     if (sh) {
       const z = Number(sh.dataset.shoot);
       openCamera(async (f) => {
-        await takePhoto(f, id, 'ret', z, 'main', shots);
+        await takePhoto(f, id, 'ret', z, 'main', shots, p.branch);
         renderRows();
         const nx = nextMissing();
         if (nx) setTimeout(() => document.getElementById(`rz${nx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
@@ -661,11 +694,11 @@ async function screenReturn(id: string) {
     const body = {
       fuel: $<HTMLInputElement>('#r_fuel').value.trim(), km: $<HTMLInputElement>('#r_km').value.trim(), sig: sig.data(),
       damages: Object.entries(dmgRet).map(([zone, note]) => ({ zone: Number(zone), note })), finish,
-      plate: p.plate, contract: p.contract,
+      plate: p.plate, contract: p.contract, branch: p.branch,
     };
     await enqueue({ type: 'save', protocolId: id, method: 'PUT', url: `/api/protocols/${id}/return`, body, what: 'return' });
     S.tab = finish ? 'closed' : 'review';
-    toast(navigator.onLine ? t('saving') : t('saving_offline'));
+    toast(navigator.onLine ? t('saved_local') : t('saving_offline'));
     go('#/home');
   };
   $('#r_save').onclick = () => save(false);
