@@ -132,3 +132,6 @@ table.kv{width:100%;border-collapse:collapse}table.kv td{padding:10px 4px;border
 .brtag{font-size:13px;font-weight:700;background:var(--card2);padding:4px 9px;border-radius:9px;vertical-align:middle;white-space:nowrap}
 .pendingitem{border:1.5px dashed var(--lime)}
 .spinmini{display:inline-block;width:10px;height:10px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-1px}
+.loginhero{text-align:center;margin:36px 0 22px}.loginhero img{border-radius:22px}
+.loginhero .loginbrand{margin:12px 0 4px}.tagline{color:var(--mute);font-size:15px;font-weight:600}
+.langseg{margin-top:14px}.langseg button.on{background:var(--lime);color:var(--lime-ink)}

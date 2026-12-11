@@ -29,7 +29,7 @@ async function main() {
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL || 'info' }, bodyLimit: 2 * 1024 * 1024, trustProxy: true });
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: 15 * 1024 * 1024, files: 4 } });
-  app.addHook('onRequest', async (req) => { if (req.url.startsWith('/api/')) await loadUser(req); });
+  app.addHook('onRequest', async (req) => { if (req.url.startsWith('/api/') || req.url.startsWith('/pdf/')) await loadUser(req); });
   app.get('/healthz', async () => ({ ok: true }));
   await app.register(routes);
   await app.register(adminRoutes);

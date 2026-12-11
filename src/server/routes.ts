@@ -331,6 +331,26 @@ export async function routes(app: FastifyInstance) {
     return reply.send(pdf);
   });
 
+  // Short, readable PDF links: /pdf/PRG-0001234 (handover) and /pdf/PRG-0001234-return
+  // (falls back to the plate when there is no contract number). Login is still required.
+  app.get('/pdf/:ref', async (req, reply) => {
+    if (!req.user) return reply.redirect('/#/login');
+    let ref = String((req.params as any).ref || '').replace(/\.pdf$/i, '').toUpperCase();
+    let kind: 'out' | 'ret' = 'out';
+    const m = ref.match(/^(.*)-(RETURN|VRACENI|ZWROT)$/);
+    if (m) { ref = m[1]; kind = 'ret'; }
+    const key = ref.replace(/\s+/g, '');
+    const p = await one(
+      `SELECT id, branch, contract, plate FROM protocols WHERE status <> 'draft' AND
+         (replace(upper(contract), ' ', '') = $1 OR (contract = '' AND replace(upper(plate), ' ', '') = $1))
+       ORDER BY updated_at DESC LIMIT 1`, [key]);
+    if (!p) return reply.code(404).type('text/plain; charset=utf-8').send('Protocol not found');
+    const pdf = await buildPdf(p.id, kind, pdfLangForBranch(p.branch));
+    const name = `${(p.contract || p.plate).replace(/[^\w-]+/g, '_')}${kind === 'ret' ? '-return' : ''}.pdf`;
+    reply.header('Content-Type', 'application/pdf').header('Content-Disposition', `inline; filename="${name}"`);
+    return reply.send(pdf);
+  });
+
   // ---------- manager ----------
   app.delete('/api/protocols/:id', { preHandler: requireManager }, async (req, reply) => {
     const id = (req.params as any).id;

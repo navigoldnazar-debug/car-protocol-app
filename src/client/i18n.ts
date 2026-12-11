@@ -5,6 +5,7 @@ export const LANG_LABELS: Record<Lang, string> = { cs: 'CZ', en: 'EN', pl: 'PL',
 type Dict = Record<string, string>;
 
 const ru: Dict = {
+  tagline: 'Протоколы выдачи и возврата автомобилей',
   st_sending: 'ОТПРАВЛЯЕТСЯ', saved_local: 'Сохранено ✓', 
   stat_review: 'Ждут проверки', stat_overdue: 'Возвраты после срока',
   photo_lost: 'Фото «{zone}» не сохранилось на телефоне — переснимите его', offline_wait: 'Нет связи: фото сохранены на телефоне и загрузятся сами', uploading_n: 'Загружается фото: {n}. Можно продолжать работу.',
@@ -59,6 +60,7 @@ const ru: Dict = {
 };
 
 const cs: Dict = {
+  tagline: 'Protokoly výdeje a vrácení vozidel',
   st_sending: 'ODESÍLÁ SE', saved_local: 'Uloženo ✓', 
   stat_review: 'Čeká na kontrolu', stat_overdue: 'Vrácení po termínu',
   photo_lost: 'Fotka „{zone}“ se v telefonu neuložila — vyfoťte ji znovu', offline_wait: 'Bez připojení: fotky jsou v telefonu a nahrají se samy', uploading_n: 'Nahrává se fotek: {n}. Můžete pokračovat.',
@@ -113,6 +115,7 @@ const cs: Dict = {
 };
 
 const pl: Dict = {
+  tagline: 'Protokoły wydania i zwrotu pojazdów',
   st_sending: 'WYSYŁANIE', saved_local: 'Zapisano ✓', 
   stat_review: 'Czeka na kontrolę', stat_overdue: 'Zwroty po terminie',
   photo_lost: 'Zdjęcie „{zone}” nie zapisało się w telefonie — zrób je ponownie', offline_wait: 'Brak połączenia: zdjęcia są w telefonie i wyślą się same', uploading_n: 'Wysyłanie zdjęć: {n}. Możesz dalej pracować.',
@@ -167,6 +170,7 @@ const pl: Dict = {
 };
 
 const en: Dict = {
+  tagline: 'Vehicle handover and return protocols',
   st_sending: 'SENDING', saved_local: 'Saved ✓', 
   stat_review: 'Awaiting check', stat_overdue: 'Overdue returns',
   photo_lost: 'Photo "{zone}" was lost on the phone — please retake it', offline_wait: 'Offline: photos are kept on the phone and will upload automatically', uploading_n: 'Uploading photos: {n}. You can keep working.',

@@ -14,6 +14,12 @@ const fmtDate = (d?: string | null) => { if (!d) return '—'; const [y, m, x] =
 const fmtTs = (d?: string | null) => (d ? new Date(d).toLocaleString(lang() === 'en' ? 'en-GB' : lang(), { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const thumbUrl = (id: string) => `/api/photos/${id}/thumb`;
 const fullUrl = (id: string) => `/api/photos/${id}/full`;
+/** Short readable PDF link: /pdf/PRG-0001234 or /pdf/PRG-0001234-return */
+const pdfUrl = (i: { id: string; contract?: string; plate?: string }, kind: 'out' | 'ret') => {
+  const ref = (i.contract || i.plate || '').replace(/\s+/g, '');
+  if (!ref) return `/api/protocols/${i.id}/pdf?kind=${kind}`;
+  return `/pdf/${encodeURIComponent(ref)}${kind === 'ret' ? '-return' : ''}`;
+};
 const pref = (k: string, d: string) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 const setPref = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
@@ -208,7 +214,7 @@ window.addEventListener('hashchange', route);
 // ---------------------------------------------------------------- setup / login
 function screenSetup() {
   document.title = 'ACE Protocol';
-  app.innerHTML = `<main><div class="loginbrand">ACE <b>Protocol</b></div><h2>${esc(t('setup_title'))}</h2>
+  app.innerHTML = `<main><div class="loginhero"><img src="/icon-192.png" alt="" width="96" height="96"><div class="loginhero"><img src="/icon-192.png" alt="" width="96" height="96"><div class="loginbrand">ACE <b>Protocol</b></div><div class="tagline">${esc(t('tagline'))}</div></div><div class="tagline">${esc(t('tagline'))}</div></div><h2>${esc(t('setup_title'))}</h2>
     <div class="card">
       <div class="infobox">${esc(t('setup_warn'))}</div>
       <label>${esc(t('your_name'))}</label><input id="s_name" autocomplete="name">
@@ -216,9 +222,9 @@ function screenSetup() {
       <label>${esc(t('password'))}</label><input id="s_pw" type="password" autocomplete="new-password">
       <label>${esc(t('password_again'))}</label><input id="s_pw2" type="password" autocomplete="new-password">
       <div class="err" id="s_err"></div>
-      <button class="btn green" id="s_go">${esc(t('create_manager'))}</button>
+      <button class="btn lime" id="s_go">${esc(t('create_manager'))}</button>
     </div>
-    <div class="row">${LANGS.map((l) => `<button class="btn ghost small" data-lang="${l}">${LANG_LABELS[l]}</button>`).join('')}</div></main>`;
+    <div class="seg big langseg">${LANGS.map((l) => `<button data-lang="${l}" class="${l === lang() ? 'on' : ''}">${LANG_LABELS[l]}</button>`).join('')}</div></main>`;
   app.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang as Lang); screenSetup(); }));
   $('#s_go').onclick = async () => {
     const name = $<HTMLInputElement>('#s_name').value.trim();
@@ -233,14 +239,14 @@ function screenSetup() {
 }
 
 function screenLogin() {
-  app.innerHTML = `<main><div class="loginbrand">ACE <b>Protocol</b></div>
+  app.innerHTML = `<main><div class="loginhero"><img src="/icon-192.png" alt="" width="96" height="96"><div class="loginbrand">ACE <b>Protocol</b></div><div class="tagline">${esc(t('tagline'))}</div></div>
     <form class="card" id="l_form">
       <label>${esc(t('username'))}</label><input id="l_user" autocapitalize="none" autocomplete="username" required>
       <label>${esc(t('password'))}</label><input id="l_pw" type="password" autocomplete="current-password" required>
       <div class="err" id="l_err"></div>
-      <button class="btn green" type="submit">${esc(t('login'))}</button>
+      <button class="btn lime" type="submit">${esc(t('login'))}</button>
     </form>
-    <div class="row">${LANGS.map((l) => `<button class="btn ghost small" data-lang="${l}">${LANG_LABELS[l]}</button>`).join('')}</div></main>`;
+    <div class="seg big langseg">${LANGS.map((l) => `<button data-lang="${l}" class="${l === lang() ? 'on' : ''}">${LANG_LABELS[l]}</button>`).join('')}</div></main>`;
   app.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang as Lang); screenLogin(); }));
   $('#l_form').onsubmit = async (e) => {
     e.preventDefault();
@@ -260,8 +266,8 @@ function itemCard(i: any): string {
     i.status === 'saved' ? `<button class="btn dark small" data-go="#/handover/${i.id}">${esc(t('open_add_photos'))}</button>` :
     i.status === 'out' ? `<button class="btn green small" data-go="#/return/${i.id}">${esc(t('take_return'))}</button>` :
     i.status === 'review' ? `<button class="btn green small" data-go="#/return/${i.id}">${esc(t('check_protocol'))}</button>` :
-    `<div class="row"><a class="btn ghost small" href="/api/protocols/${i.id}/pdf?kind=out" target="_blank" rel="noopener" style="text-align:center;line-height:40px;text-decoration:none">PDF ${esc(t('pdf_out'))}</a>
-      <a class="btn ghost small" href="/api/protocols/${i.id}/pdf?kind=ret" target="_blank" rel="noopener" style="text-align:center;line-height:40px;text-decoration:none">PDF ${esc(t('pdf_ret'))}</a></div>`;
+    `<div class="row"><a class="btn ghost small" href="${pdfUrl(i, 'out')}" target="_blank" rel="noopener" style="text-align:center;line-height:40px;text-decoration:none">PDF ${esc(t('pdf_out'))}</a>
+      <a class="btn ghost small" href="${pdfUrl(i, 'ret')}" target="_blank" rel="noopener" style="text-align:center;line-height:40px;text-decoration:none">PDF ${esc(t('pdf_ret'))}</a></div>`;
   return `<div class="item">
     <span class="thumb" style="${i.thumb ? `background-image:url(${thumbUrl(i.thumb)})` : ''}">${i.thumb ? '' : '🚗'}</span>
     <div class="body">
@@ -576,7 +582,7 @@ async function screenReturn(id: string) {
   app.innerHTML = `${header()}<main>
     <h2>${esc(t('return_title'))} · ${esc(p.plate)} · ${esc(p.contract)} <span class="brtag">${p.branch === 'PL' ? '🇵🇱 Polska' : '🇨🇿 Česko'}</span></h2>
     <div class="note" style="margin:-6px 0 10px">${fmtDate(p.date_out)} → ${fmtDate(p.date_back)} · ${esc(p.email || '')}</div>
-    ${closed ? `<div class="infobox">${esc(t('st_closed'))} · ${esc(fmtTs(p.returned_at))} · <a href="/api/protocols/${id}/pdf?kind=ret" target="_blank" rel="noopener">PDF</a></div>` : ''}
+    ${closed ? `<div class="infobox">${esc(t('st_closed'))} · ${esc(fmtTs(p.returned_at))} · <a href="${pdfUrl(p, 'ret')}" target="_blank" rel="noopener">PDF</a></div>` : ''}
     <div class="card"><div class="row">
       <div><label style="margin-top:0" for="r_fuel">${esc(t('fuel'))}</label><input id="r_fuel" value="${esc(p.fuel || '')}" placeholder="3/4" ${closed ? 'disabled' : ''}></div>
       <div><label style="margin-top:0" for="r_km">${esc(t('km'))}</label><input id="r_km" type="number" inputmode="numeric" value="${p.km ?? ''}" placeholder="48210" ${closed ? 'disabled' : ''}></div>
@@ -770,7 +776,7 @@ async function admContracts(box: HTMLElement) {
       <div class="title">${esc(i.plate || '—')} · ${esc(i.contract || '—')}</div>
       <div class="note">${fmtDate(i.date_out)} → ${fmtDate(i.date_back)} · ${esc(t('photos_n', { n: i.photos_out }))} · ${esc(i.updated_name || '')}</div>
       <div class="row">
-        <a class="btn ghost small" style="text-align:center;line-height:40px;text-decoration:none" href="/api/protocols/${i.id}/pdf?kind=${i.status === 'closed' || i.status === 'review' ? 'ret' : 'out'}" target="_blank" rel="noopener">PDF</a>
+        <a class="btn ghost small" style="text-align:center;line-height:40px;text-decoration:none" href="${pdfUrl(i, i.status === 'closed' || i.status === 'review' ? 'ret' : 'out')}" target="_blank" rel="noopener">PDF</a>
         <button class="btn ghost small" data-open="${i.id}" data-st="${i.status}">${esc(t('open'))}</button>
         <button class="btn ghost small" data-delp="${i.id}" data-name="${esc(i.plate || i.contract)}" style="color:var(--red);border-color:var(--red)">✕</button>
       </div></div></div>`).join('');

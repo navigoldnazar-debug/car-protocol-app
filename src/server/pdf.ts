@@ -86,7 +86,14 @@ export async function buildPdf(protocolId: string, kind: 'out' | 'ret', lang: La
   const done = new Promise<Buffer>((res) => doc.on('end', () => res(Buffer.concat(chunks))));
 
   const W = doc.page.width - 72;
-  doc.font('b').fontSize(9).fillColor('#666').text(config.companyName, { align: 'right' });
+  // brand bar
+  doc.rect(0, 0, doc.page.width, 46).fill('#0e1114');
+  doc.font('b').fontSize(12);
+  const bw = doc.widthOfString('ACE Protocol') + 18;
+  doc.roundedRect(36, 12, bw, 22, 5).fill('#d4f25a');
+  doc.fillColor('#101300').text('ACE Protocol', 45, 16, { lineBreak: false });
+  doc.font('r').fontSize(9).fillColor('#cfd3d8').text(config.companyName, 36, 19, { width: W, align: 'right' });
+  doc.x = 36; doc.y = 64;
   doc.font('b').fontSize(18).fillColor('#000').text(kind === 'out' ? t.handover : t.ret);
   doc.moveDown(0.4);
 
