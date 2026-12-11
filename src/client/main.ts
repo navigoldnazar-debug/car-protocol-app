@@ -12,8 +12,10 @@ const zname = (z: number) => ZONES[z - 1][lang()];
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const fmtDate = (d?: string | null) => { if (!d) return '—'; const [y, m, x] = d.slice(0, 10).split('-'); return `${x}.${m}.${y}`; };
 const fmtTs = (d?: string | null) => (d ? new Date(d).toLocaleString(lang() === 'en' ? 'en-GB' : lang(), { dateStyle: 'short', timeStyle: 'short' }) : '—');
-const thumbUrl = (id: string) => `/api/photos/${id}/thumb`;
-const fullUrl = (id: string) => `/api/photos/${id}/full`;
+// the demo page swaps in its own photo source
+const photoHook = () => (window as any).__photoUrl as ((id: string, s: string) => string) | undefined;
+const thumbUrl = (id: string) => photoHook()?.(id, 'thumb') ?? `/api/photos/${id}/thumb`;
+const fullUrl = (id: string) => photoHook()?.(id, 'full') ?? `/api/photos/${id}/full`;
 /** Short readable PDF link: /pdf/PRG-0001234 or /pdf/PRG-0001234-return */
 const pdfUrl = (i: { id: string; contract?: string; plate?: string }, kind: 'out' | 'ret') => {
   const ref = (i.contract || i.plate || '').replace(/\s+/g, '');
@@ -643,7 +645,7 @@ async function screenReturn(id: string) {
 
   app.innerHTML = `${header(undefined, 'ret')}<main>
     <div class="eyebrow">${esc(t('return_title'))} · ${p.branch === 'PL' ? '🇵🇱 Polska' : '🇨🇿 Česko'}</div>
-    <h1>${esc(p.plate || '—')} · ${esc(p.contract || '—')}</h1>
+    <h1><span class="nw">${esc(p.plate || '—')}</span> · <span class="nw">${esc(p.contract || '—')}</span></h1>
     <div class="meta" style="margin:-4px 0 14px">${fmtDate(p.date_out)} → ${fmtDate(p.date_back)} · ${esc(p.email || '')}</div>
     ${closed ? `<div class="infobox">${esc(t('st_closed'))} · ${esc(fmtTs(p.returned_at))} · <a href="${pdfUrl(p, 'ret')}" target="_blank" rel="noopener">PDF</a></div>` : ''}
     <div class="card"><div class="row">
