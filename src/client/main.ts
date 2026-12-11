@@ -1,0 +1,796 @@
+import { get, post, put, del, uuid, HttpError } from './api';
+import { compress } from './image';
+import { SigPad } from './sig';
+import { enqueue, onQueue, pending, kick, type Job } from './queue';
+import { t, lang, setLang, LANG_LABELS } from './i18n';
+import { ZONES, ZONE_COUNT, LANGS, type Lang } from '../shared/zones';
+
+// ---------------------------------------------------------------- helpers
+const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+const zname = (z: number) => ZONES[z - 1][lang()];
+const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const fmtDate = (d?: string | null) => { if (!d) return '—'; const [y, m, x] = d.slice(0, 10).split('-'); return `${x}.${m}.${y}`; };
+const fmtTs = (d?: string | null) => (d ? new Date(d).toLocaleString(lang() === 'en' ? 'en-GB' : lang(), { dateStyle: 'short', timeStyle: 'short' }) : '—');
+const thumbUrl = (id: string) => `/api/photos/${id}/thumb`;
+const fullUrl = (id: string) => `/api/photos/${id}/full`;
+const pref = (k: string, d: string) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+const setPref = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+
+let toastTimer = 0;
+function toast(msg: string, ms = 3200) {
+  const e = $('#toast');
+  e.textContent = msg; e.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (e.style.display = 'none'), ms);
+}
+function showBig(src: string) { ($('#bigimg') as HTMLImageElement).src = src; $('#big').hidden = false; }
+$('#big').addEventListener('click', () => { $('#big').hidden = true; ($('#bigimg') as HTMLImageElement).src = ''; });
+
+function errText(e: unknown): string {
+  if (e instanceof HttpError) {
+    const k = `err_${e.body?.error}`;
+    const s = t(k);
+    return s !== k ? s : `${t('err_generic')} (${e.status})`;
+  }
+  return t('err_network');
+}
+
+// ---------------------------------------------------------------- state
+interface Me { id: number; username: string; name: string; role: 'manager' | 'worker' }
+const S = {
+  me: null as Me | null,
+  ai: false,
+  mail: false,
+  branch: pref('cp_branch', 'CZ') as 'CZ' | 'PL',
+  currency: pref('cp_currency', ''),
+  tab: 'out' as 'saved' | 'out' | 'review' | 'closed',
+};
+if (!S.currency) S.currency = S.branch === 'PL' ? 'PLN' : 'CZK';
+
+const app = $('#app');
+let cleanup: (() => void) | null = null;
+
+// ---------------------------------------------------------------- camera
+let camCb: ((f: File) => void) | null = null;
+const cam = $('#cam') as HTMLInputElement;
+cam.addEventListener('change', () => {
+  const f = cam.files?.[0];
+  const cb = camCb; camCb = null;
+  cam.value = '';
+  if (f && cb) cb(f);
+});
+function openCamera(cb: (f: File) => void) { camCb = cb; cam.click(); }
+
+// ---------------------------------------------------------------- queue events
+onQueue((ev) => {
+  if (ev.type === 'change') updateUploadBadge();
+  if (ev.type === 'auth') { toast(t('session_expired')); go('#/login'); }
+  if (ev.type === 'failed') toast(`${t('upload_failed')}: ${errText(ev.error)}`, 6000);
+  if (ev.type === 'done' && ev.job.type === 'save') reportSave(ev.job, ev.result);
+});
+
+function reportSave(job: Job & { type: 'save' }, r: any) {
+  const name = (job.body as any)?.plate || (job.body as any)?.contract || '';
+  if (job.what === 'handover') {
+    if (r.status === 'out') {
+      if ((job.body as any).send) toast(r.sent ? t('handed_sent', { email: (job.body as any).email }) : `${t('handed_out')} ${t('mail_not_sent')}: ${mailErr(r.mailError)}`, 7000);
+      else toast(`${name} — ${t('handed_out')}`, 4000);
+    } else {
+      const more = (job.body as any).send ? ` ${t('mail_not_sent')}: ${mailErr('photos_missing')}` : '';
+      toast(`${t('saved_to_saved', { n: r.photos })}${more}`, 7000);
+    }
+  } else {
+    if (r.status === 'closed') toast(r.sent ? t('return_closed_sent') : `${t('return_closed')} ${r.mailError ? `${t('mail_not_sent')}: ${mailErr(r.mailError)}` : ''}`, 7000);
+    else toast(t('return_saved'), 4000);
+  }
+  if (location.hash.startsWith('#/home') || location.hash === '' || location.hash === '#/') void renderHomeData();
+}
+function mailErr(code?: string) {
+  if (!code) return '';
+  const k = `mail_${code}`; const s = t(k);
+  return s !== k ? s : code;
+}
+
+function updateUploadBadge() {
+  const b = document.getElementById('upbadge');
+  if (!b) return;
+  const n = pending().length;
+  b.hidden = n === 0;
+  b.textContent = `⬆ ${n}`;
+  b.title = t('uploading');
+}
+
+// ---------------------------------------------------------------- layout
+function header(): string {
+  const me = S.me!;
+  const initials = me.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  return `<header>
+    <span class="logo" data-go="#/home">🚗<span class="lt"> Car Protocol</span></span>
+    <button id="upbadge" class="up" hidden></button>
+    <select id="h_branch" aria-label="${esc(t('branch'))}"><option value="CZ">Česko</option><option value="PL">Polska</option></select>
+    <select id="h_lang" aria-label="Language">${LANGS.map((l) => `<option value="${l}">${LANG_LABELS[l]}</option>`).join('')}</select>
+    <button id="h_theme" aria-label="${esc(t('theme'))}">☀ / ☾</button>
+    <select id="h_cur" aria-label="${esc(t('currency'))}"><option>CZK</option><option>PLN</option></select>
+    <button id="h_me" class="who" title="${esc(me.name)}">${esc(initials)}</button>
+  </header>`;
+}
+
+function bindHeader(rerender: () => void) {
+  const br = $<HTMLSelectElement>('#h_branch'); br.value = S.branch;
+  br.onchange = () => { S.branch = br.value as any; setPref('cp_branch', S.branch); rerender(); };
+  const lg = $<HTMLSelectElement>('#h_lang'); lg.value = lang();
+  lg.onchange = () => { setLang(lg.value as Lang); rerender(); };
+  const cu = $<HTMLSelectElement>('#h_cur'); cu.value = S.currency;
+  cu.onchange = () => { S.currency = cu.value; setPref('cp_currency', S.currency); };
+  $('#h_theme').onclick = () => {
+    const dark = document.documentElement.classList.toggle('dark');
+    setPref('cp_theme', dark ? 'dark' : 'light');
+  };
+  $('#h_me').onclick = (e) => {
+    e.stopPropagation();
+    const old = document.querySelector('.menu'); if (old) { old.remove(); return; }
+    const m = document.createElement('div'); m.className = 'menu';
+    m.innerHTML = `<button disabled>${esc(S.me!.name)} · ${esc(S.me!.username)}</button>
+      ${S.me!.role === 'manager' ? `<button data-go="#/admin">⚙ ${esc(t('management'))}</button>` : ''}
+      <button id="m_logout">↩ ${esc(t('logout'))}</button>`;
+    document.body.appendChild(m);
+    m.querySelector('#m_logout')!.addEventListener('click', async () => {
+      if (pending().length && !confirm(t('logout_pending'))) return;
+      await post('/api/logout').catch(() => {});
+      S.me = null; go('#/login');
+    });
+    setTimeout(() => document.addEventListener('click', () => m.remove(), { once: true }));
+  };
+  updateUploadBadge();
+}
+
+document.addEventListener('click', (e) => {
+  const el = (e.target as HTMLElement).closest('[data-go]') as HTMLElement | null;
+  if (el) { e.preventDefault(); go(el.dataset.go!); }
+});
+
+function go(hash: string) {
+  if (location.hash === hash) route(); else location.hash = hash;
+}
+
+// ---------------------------------------------------------------- router
+async function route() {
+  cleanup?.(); cleanup = null;
+  document.querySelector('.menu')?.remove();
+  window.scrollTo(0, 0);
+  const h = location.hash || '#/home';
+  if (!S.me && h !== '#/login' && h !== '#/setup') {
+    try {
+      const r = await get('/api/me');
+      S.me = r.user; S.ai = r.ai; S.mail = r.mail;
+    } catch {
+      const s = await get('/api/setup').catch(() => ({ needsSetup: false }));
+      return go(s.needsSetup ? '#/setup' : '#/login');
+    }
+  }
+  const parts = h.slice(2).split('/');
+  switch (parts[0]) {
+    case 'setup': return screenSetup();
+    case 'login': return screenLogin();
+    case 'handover': return screenHandover(parts[1] === 'new' ? null : parts[1]);
+    case 'return': return parts[1] ? screenReturn(parts[1]) : screenReturnSearch();
+    case 'admin': return screenAdmin(parts[1] || 'workers');
+    default: return screenHome();
+  }
+}
+window.addEventListener('hashchange', route);
+
+// ---------------------------------------------------------------- setup / login
+function screenSetup() {
+  document.title = 'Car Protocol';
+  app.innerHTML = `<main><h2>🚗 ${esc(t('setup_title'))}</h2>
+    <div class="card">
+      <div class="infobox">${esc(t('setup_warn'))}</div>
+      <label>${esc(t('your_name'))}</label><input id="s_name" autocomplete="name">
+      <label>${esc(t('username'))}</label><input id="s_user" autocapitalize="none" autocomplete="username">
+      <label>${esc(t('password'))}</label><input id="s_pw" type="password" autocomplete="new-password">
+      <label>${esc(t('password_again'))}</label><input id="s_pw2" type="password" autocomplete="new-password">
+      <div class="err" id="s_err"></div>
+      <button class="btn green" id="s_go">${esc(t('create_manager'))}</button>
+    </div>
+    <div class="row">${LANGS.map((l) => `<button class="btn ghost small" data-lang="${l}">${LANG_LABELS[l]}</button>`).join('')}</div></main>`;
+  app.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang as Lang); screenSetup(); }));
+  $('#s_go').onclick = async () => {
+    const name = $<HTMLInputElement>('#s_name').value.trim();
+    const username = $<HTMLInputElement>('#s_user').value.trim();
+    const pw = $<HTMLInputElement>('#s_pw').value, pw2 = $<HTMLInputElement>('#s_pw2').value;
+    const err = $('#s_err');
+    if (!username || pw.length < 6) return void (err.textContent = t('pw_short'));
+    if (pw !== pw2) return void (err.textContent = t('pw_mismatch'));
+    try { await post('/api/setup', { name, username, password: pw }); S.me = null; go('#/home'); }
+    catch (e) { err.textContent = errText(e); }
+  };
+}
+
+function screenLogin() {
+  app.innerHTML = `<main><h2>🚗 Car Protocol</h2>
+    <form class="card" id="l_form">
+      <label>${esc(t('username'))}</label><input id="l_user" autocapitalize="none" autocomplete="username" required>
+      <label>${esc(t('password'))}</label><input id="l_pw" type="password" autocomplete="current-password" required>
+      <div class="err" id="l_err"></div>
+      <button class="btn green" type="submit">${esc(t('login'))}</button>
+    </form>
+    <div class="row">${LANGS.map((l) => `<button class="btn ghost small" data-lang="${l}">${LANG_LABELS[l]}</button>`).join('')}</div></main>`;
+  app.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang as Lang); screenLogin(); }));
+  $('#l_form').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await post('/api/login', { username: $<HTMLInputElement>('#l_user').value, password: $<HTMLInputElement>('#l_pw').value });
+      S.me = null; kick(); go('#/home');
+    } catch (er) { $('#l_err').textContent = er instanceof HttpError && er.status === 401 ? t('bad_login') : errText(er); }
+  };
+}
+
+// ---------------------------------------------------------------- home
+const STATUS_LABEL = (s: string) => t(`st_${s}`);
+
+function itemCard(i: any): string {
+  const late = i.status === 'out' && i.date_back && i.date_back < today();
+  const btn =
+    i.status === 'saved' ? `<button class="btn dark small" data-go="#/handover/${i.id}">${esc(t('open_add_photos'))}</button>` :
+    i.status === 'out' ? `<button class="btn green small" data-go="#/return/${i.id}">${esc(t('take_return'))}</button>` :
+    i.status === 'review' ? `<button class="btn green small" data-go="#/return/${i.id}">${esc(t('check_protocol'))}</button>` :
+    `<div class="row"><a class="btn ghost small" href="/api/protocols/${i.id}/pdf?kind=out" target="_blank" rel="noopener" style="text-align:center;line-height:40px;text-decoration:none">PDF ${esc(t('pdf_out'))}</a>
+      <a class="btn ghost small" href="/api/protocols/${i.id}/pdf?kind=ret" target="_blank" rel="noopener" style="text-align:center;line-height:40px;text-decoration:none">PDF ${esc(t('pdf_ret'))}</a></div>`;
+  return `<div class="item">
+    <span class="thumb" style="${i.thumb ? `background-image:url(${thumbUrl(i.thumb)})` : ''}">${i.thumb ? '' : '🚗'}</span>
+    <div class="body">
+      <div class="st ${i.status}">${esc(STATUS_LABEL(i.status))}</div>
+      <div class="title">${esc(i.plate || '—')} · ${esc(i.contract || '—')}</div>
+      <div class="note">${fmtDate(i.date_out)} → <span class="${late ? 'late' : ''}">${fmtDate(i.date_back)}</span> · ${esc(t('photos_n', { n: i.photos_out }))}${i.status === 'review' || i.status === 'closed' ? ` · ${esc(t('photos_ret_n', { n: i.photos_ret }))}` : ''}</div>
+      ${i.checking_name && (i.status === 'review' || i.status === 'out') ? `<div class="note">👤 ${esc(t('checking_now', { name: i.checking_name }))}</div>` : ''}
+      ${i.updated_name ? `<div class="note">${esc(fmtTs(i.updated_at))} · ${esc(i.updated_name)}</div>` : ''}
+      ${btn}
+    </div></div>`;
+}
+
+let homeOffset = 0;
+function screenHome() {
+  document.title = 'Car Protocol';
+  app.innerHTML = `${header()}<main>
+    <div id="warn"></div>
+    <div class="row">
+      <button class="btn dark" data-go="#/handover/new">+ ${esc(t('new_handover'))}</button>
+      <button class="btn ghost" data-go="#/return">${esc(t('return_btn'))}</button>
+    </div>
+    <input id="q" type="search" placeholder="${esc(t('search_ph'))}" style="margin-top:8px" autocapitalize="characters">
+    <div class="tabs" id="tabs"></div>
+    <div id="list"></div>
+    <button class="btn ghost small more" id="more" hidden>${esc(t('show_more'))}</button>
+  </main>`;
+  bindHeader(screenHome);
+  let timer = 0;
+  $('#q').oninput = () => { clearTimeout(timer); timer = window.setTimeout(() => renderHomeData(), 250); };
+  $('#more').onclick = () => renderHomeData(true);
+  void renderHomeData();
+}
+
+async function renderHomeData(append = false) {
+  const list = document.getElementById('list');
+  if (!list) return;
+  const qv = ($('#q') as HTMLInputElement).value.trim();
+  if (!append) homeOffset = 0;
+  try {
+    const [sum, res] = await Promise.all([
+      append ? null : get(`/api/summary?branch=${S.branch}`),
+      get(`/api/protocols?branch=${S.branch}&offset=${homeOffset}&limit=20${qv ? `&q=${encodeURIComponent(qv)}` : `&status=${S.tab}`}`),
+    ]);
+    if (sum) {
+      const w: string[] = [];
+      if (sum.review.length) w.push(`<div class="warnbox">⚠ ${esc(t('warn_review', { n: sum.counts.review }))}: ${sum.review.map((r: any) => `<a href="#/return/${r.id}">${esc(r.plate || r.contract)}</a>`).join(', ')}</div>`);
+      if (sum.overdue.length) w.push(`<div class="warnbox">⏰ ${esc(t('warn_overdue', { n: sum.overdue.length }))}: ${sum.overdue.map((r: any) => `<a href="#/return/${r.id}">${esc(r.plate || r.contract)}</a>`).join(', ')}</div>`);
+      $('#warn').innerHTML = w.join('');
+      const tabs: (typeof S.tab)[] = ['saved', 'out', 'review', 'closed'];
+      $('#tabs').innerHTML = tabs.map((k) => `<button class="${k === S.tab && !qv ? 'on' : ''}" data-tab="${k}">${esc(t(`tab_${k}`))} · ${sum.counts[k] ?? 0}</button>`).join('');
+      $('#tabs').querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab as any; ($('#q') as HTMLInputElement).value = ''; renderHomeData(); }));
+    }
+    const html = res.items.map(itemCard).join('');
+    if (append) list.insertAdjacentHTML('beforeend', html);
+    else list.innerHTML = html || `<p class="note">${esc(t('empty'))}</p>`;
+    homeOffset += res.items.length;
+    $('#more').hidden = !res.more;
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 401) return go('#/login');
+    if (!append) list.innerHTML = `<p class="err">${esc(errText(e))}</p>`;
+  }
+}
+
+// ---------------------------------------------------------------- photo model shared by handover and return
+interface Shot { id?: string; local?: string }
+type Shots = Record<string, Shot>; // key: `${side}-${zone}-${kind}`
+const key = (side: string, zone: number, kind: string) => `${side}-${zone}-${kind}`;
+const shotSrc = (s?: Shot, size: 'thumb' | 'full' = 'thumb') => (s?.local ? s.local : s?.id ? (size === 'thumb' ? thumbUrl(s.id) : fullUrl(s.id)) : '');
+const isPending = (protocolId: string, side: string, zone: number, kind: string) =>
+  pending(protocolId).some((j) => j.type === 'photo' && j.side === side && j.zone === zone && j.kind === kind);
+
+async function takePhoto(file: File, protocolId: string, side: 'out' | 'ret', zone: number, kind: 'main' | 'close', shots: Shots) {
+  try {
+    const { full, thumb } = await compress(file);
+    const k = key(side, zone, kind);
+    if (shots[k]?.local) URL.revokeObjectURL(shots[k].local!);
+    shots[k] = { ...shots[k], local: URL.createObjectURL(thumb) };
+    await enqueue({ type: 'photo', protocolId, side, zone, kind, branch: S.branch, full, thumb });
+  } catch {
+    toast(t('photo_error'));
+  }
+}
+
+// Show photos still waiting in the queue for this protocol (e.g. after reopening offline).
+function mergePendingShots(protocolId: string, shots: Shots) {
+  for (const j of pending(protocolId)) {
+    if (j.type !== 'photo') continue;
+    const k = key(j.side, j.zone, j.kind);
+    if (!shots[k]?.local) shots[k] = { ...shots[k], local: URL.createObjectURL(j.thumb) };
+  }
+}
+
+// ---------------------------------------------------------------- handover (one screen)
+// Unsaved form state, so switching language/branch or a reload of the route keeps what was typed.
+const drafts = new Map<string, { p: any; damages: Record<number, string> }>();
+
+async function screenHandover(id: string | null) {
+  if (!id) {
+    const nid = uuid();
+    drafts.set(nid, { p: { date_out: today(), date_back: '', plate: '', contract: '', email: '', sig_out: null, branch: S.branch, status: 'new' }, damages: {} });
+    history.replaceState(null, '', `#/handover/${nid}`);
+    id = nid;
+  }
+  const pid = id;
+  let p: any = { date_out: today(), date_back: '', plate: '', contract: '', email: '', sig_out: null, branch: S.branch, status: 'new' };
+  const shots: Shots = {};
+  let damages: Record<number, string> = {};
+  try {
+    const r = await get(`/api/protocols/${pid}`);
+    p = r.protocol;
+    for (const ph of r.photos) shots[key(ph.side, ph.zone, ph.kind)] = { id: ph.id };
+    for (const d of r.damages) if (d.side === 'out') damages[d.zone] = d.note;
+  } catch (e) {
+    // 404 = new protocol or not on the server yet; no connection = keep working from what this phone has
+    const known = drafts.has(pid) || pending(pid).length > 0;
+    const offlineOr404 = !(e instanceof HttpError) || e.status === 404;
+    if (!known || !offlineOr404) { toast(errText(e)); return go('#/home'); }
+  }
+  const draft = drafts.get(pid);
+  if (draft) { p = { ...p, ...draft.p, status: p.status }; damages = { ...damages, ...draft.damages }; }
+  drafts.set(pid, { p, damages });
+  {
+    if (p.status === 'review' || p.status === 'closed') return go(`#/return/${pid}`);
+    if (p.status !== 'new' && p.branch && p.branch !== S.branch) { S.branch = p.branch; setPref('cp_branch', S.branch); }
+  }
+  mergePendingShots(pid, shots);
+
+  const openDmg = new Set<number>(Object.keys(damages).map(Number));
+  app.innerHTML = `${header()}<main>
+    <h2>${esc(t('handover'))}${p.plate ? ` · ${esc(p.plate)}` : ''}</h2>
+    <div class="card">
+      <label for="f_out">1. ${esc(t('date_out'))}</label><input type="date" id="f_out" value="${esc(p.date_out || '')}">
+      <label for="f_back">2. ${esc(t('date_back'))}</label><input type="date" id="f_back" value="${esc(p.date_back || '')}">
+      <label for="f_plate">3. ${esc(t('plate'))}</label><input id="f_plate" value="${esc(p.plate)}" placeholder="5AB 1234" autocapitalize="characters" autocomplete="off">
+      <label for="f_contract">4. ${esc(t('contract'))}</label><input id="f_contract" value="${esc(p.contract)}" placeholder="PRG-0001234" autocapitalize="characters" autocomplete="off">
+      <label for="f_email">5. ${esc(t('email'))}</label><input type="email" id="f_email" value="${esc(p.email)}" placeholder="client@example.com" autocapitalize="none" autocomplete="off" inputmode="email">
+    </div>
+    <h3>${esc(t('photos'))}</h3>
+    <div class="progress" id="h_prog"></div><div class="bar"><i id="h_bar"></i></div>
+    <div id="h_rows"></div>
+    <div class="card">
+      <label style="margin-top:0">${esc(t('client_sig'))}</label>
+      <canvas class="sig" id="h_sig"></canvas>
+      <button class="btn ghost small" id="h_sigclr">${esc(t('clear_sig'))}</button>
+    </div>
+  </main>
+  <div class="bottom"><div class="inner">
+    <button class="btn ghost" id="h_save">${esc(t('save'))}</button>
+    <button class="btn green" id="h_send">${esc(t('save_send'))}</button>
+  </div></div>`;
+  bindHeader(() => { readForm(); route(); });
+  const sig = new SigPad($('#h_sig') as HTMLCanvasElement, p.sig_out);
+  $('#h_sigclr').onclick = () => sig.clear();
+
+  function readForm() {
+    p.date_out = $<HTMLInputElement>('#f_out').value; p.date_back = $<HTMLInputElement>('#f_back').value;
+    p.plate = $<HTMLInputElement>('#f_plate').value.trim(); p.contract = $<HTMLInputElement>('#f_contract').value.trim();
+    p.email = $<HTMLInputElement>('#f_email').value.trim();
+    p.sig_out = sig.data();
+  }
+  const has = (z: number) => !!(shots[key('out', z, 'main')]);
+  const nextMissing = () => { for (let z = 1; z <= ZONE_COUNT; z++) if (!has(z)) return z; return 0; };
+
+  function renderRows() {
+    const nx = nextMissing();
+    const n = Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).filter(has).length;
+    $('#h_prog').textContent = t('progress', { n }) + (n < ZONE_COUNT ? ` ${t('tap_row')}` : '');
+    ($('#h_bar') as HTMLElement).style.width = `${(n / ZONE_COUNT) * 100}%`;
+    $('#h_rows').innerHTML = Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).map((z) => {
+      const s = shots[key('out', z, 'main')];
+      const c = shots[key('out', z, 'close')];
+      const dmg = z in damages;
+      const pend = isPending(pid, 'out', z, 'main');
+      return `<div class="prow ${s ? 'done' : ''} ${z === nx ? 'next' : ''}" id="hz${z}" data-shoot="${z}">
+        <span class="n">${z}</span>
+        <span class="thumb" style="${s ? `background-image:url(${shotSrc(s)})` : ''}">${s ? '' : '📷'}${pend ? '<span class="pend">⏳</span>' : ''}</span>
+        <span class="name">${esc(zname(z))}${dmg ? `<small>⚠ ${esc(damages[z] || t('damage'))}</small>` : ''}</span>
+        <button class="dmgbtn ${dmg ? 'on' : ''}" data-dmg="${z}" aria-label="${esc(t('damage'))}">⚠</button>
+      </div>
+      ${openDmg.has(z) && dmg ? `<div class="dmg">
+        <input data-note="${z}" value="${esc(damages[z])}" placeholder="${esc(t('damage_ph'))}">
+        <div class="row" style="margin-top:6px;align-items:center">
+          <button class="btn ghost small" data-close="${z}">📷 ${esc(t('closeup'))}</button>
+          ${c ? `<span class="thumb" data-big="${esc(shotSrc(c, 'full'))}" style="background-image:url(${shotSrc(c)});flex:none"></span>` : ''}
+          <button class="btn ghost small" data-dmgoff="${z}" style="flex:none;width:auto">✕ ${esc(t('remove_mark'))}</button>
+        </div></div>` : ''}`;
+    }).join('');
+  }
+  renderRows();
+
+  $('#h_rows').addEventListener('click', (e) => {
+    const el = e.target as HTMLElement;
+    const big = el.closest('[data-big]') as HTMLElement | null;
+    if (big) return showBig(big.dataset.big!);
+    const dmgBtn = el.closest('[data-dmg]') as HTMLElement | null;
+    if (dmgBtn) {
+      const z = Number(dmgBtn.dataset.dmg);
+      if (!(z in damages)) { damages[z] = ''; openDmg.add(z); }
+      else if (openDmg.has(z)) openDmg.delete(z); else openDmg.add(z);
+      renderRows();
+      if (openDmg.has(z)) ($(`[data-note="${z}"]`) as HTMLInputElement)?.focus();
+      return;
+    }
+    const off = el.closest('[data-dmgoff]') as HTMLElement | null;
+    if (off) { const z = Number(off.dataset.dmgoff); delete damages[z]; openDmg.delete(z); delete shots[key('out', z, 'close')]; renderRows(); return; }
+    const close = el.closest('[data-close]') as HTMLElement | null;
+    if (close) {
+      const z = Number(close.dataset.close);
+      return openCamera(async (f) => { await takePhoto(f, pid, 'out', z, 'close', shots); renderRows(); });
+    }
+    if (el.closest('.dmg')) return;
+    const row = el.closest('[data-shoot]') as HTMLElement | null;
+    if (row) {
+      const z = Number(row.dataset.shoot);
+      openCamera(async (f) => {
+        await takePhoto(f, pid, 'out', z, 'main', shots);
+        renderRows();
+        const nx = nextMissing();
+        if (nx) setTimeout(() => document.getElementById(`hz${nx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+        else toast(t('all_24_done'));
+      });
+    }
+  });
+  $('#h_rows').addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.dataset.note) damages[Number(el.dataset.note)] = el.value;
+  });
+  const off = onQueue((ev) => { if (ev.type === 'change') renderRowsKeepFocus(); });
+  function renderRowsKeepFocus() {
+    const a = document.activeElement as HTMLInputElement | null;
+    if (a?.dataset?.note) return; // do not disturb typing
+    renderRows();
+  }
+  cleanup = () => off();
+
+  const save = async (send: boolean) => {
+    readForm();
+    if (!p.plate && !p.contract) { toast(t('need_plate_or_contract')); $('#f_plate').focus(); return; }
+    if (p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) { toast(t('err_bad_email')); $('#f_email').focus(); return; }
+    if (send && !p.email) { toast(t('need_email')); $('#f_email').focus(); return; }
+    const body = {
+      branch: S.branch, dateOut: p.date_out, dateBack: p.date_back, plate: p.plate, contract: p.contract, email: p.email,
+      sig: sig.data(), damages: Object.entries(damages).map(([zone, note]) => ({ zone: Number(zone), note })), send,
+    };
+    await enqueue({ type: 'save', protocolId: pid, method: 'PUT', url: `/api/protocols/${pid}/handover`, body, what: 'handover' });
+    drafts.delete(pid);
+    const n = Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).filter(has).length;
+    S.tab = n === ZONE_COUNT ? 'out' : 'saved';
+    toast(navigator.onLine ? t('saving') : t('saving_offline'));
+    go('#/home');
+  };
+  $('#h_save').onclick = () => save(false);
+  $('#h_send').onclick = () => save(true);
+}
+
+// ---------------------------------------------------------------- return
+function screenReturnSearch() {
+  app.innerHTML = `${header()}<main>
+    <h2>${esc(t('return_find'))}</h2>
+    <p class="note">${esc(t('return_branch_hint'))}</p>
+    <input id="rq" type="search" placeholder="${esc(t('search_ph'))}" autocapitalize="characters">
+    <div id="rlist" style="margin-top:10px"></div></main>`;
+  bindHeader(screenReturnSearch);
+  let timer = 0;
+  const run = async () => {
+    const qv = ($('#rq') as HTMLInputElement).value.trim();
+    try {
+      const r = await get(`/api/protocols?branch=${S.branch}&status=out,review&limit=30${qv ? `&q=${encodeURIComponent(qv)}` : ''}`);
+      $('#rlist').innerHTML = r.items.length ? r.items.map(itemCard).join('') : `<p class="note">${esc(t('return_none'))}</p>`;
+    } catch (e) { $('#rlist').innerHTML = `<p class="err">${esc(errText(e))}</p>`; }
+  };
+  $('#rq').oninput = () => { clearTimeout(timer); timer = window.setTimeout(run, 250); };
+  $('#rq').focus();
+  void run();
+}
+
+async function screenReturn(id: string) {
+  let r: any;
+  try { r = await get(`/api/protocols/${id}`); } catch (e) { toast(errText(e)); return go('#/home'); }
+  const p = r.protocol;
+  if (p.status === 'saved' || p.status === 'draft') return go(`#/handover/${id}`);
+  if (p.branch !== S.branch) { S.branch = p.branch; setPref('cp_branch', S.branch); }
+  const closed = p.status === 'closed';
+  if (!closed) post(`/api/protocols/${id}/check`).catch(() => {});
+  const shots: Shots = {};
+  for (const ph of r.photos) shots[key(ph.side, ph.zone, ph.kind)] = { id: ph.id };
+  mergePendingShots(id, shots);
+  const dmgOut: Record<number, string> = {}, dmgRet: Record<number, string> = {};
+  for (const d of r.damages) (d.side === 'out' ? dmgOut : dmgRet)[d.zone] = d.note;
+  const openDmg = new Set<number>(Object.keys(dmgRet).map(Number));
+  let ai: any = p.ai_result;
+
+  app.innerHTML = `${header()}<main>
+    <h2>${esc(t('return_title'))} · ${esc(p.plate)} · ${esc(p.contract)}</h2>
+    <div class="note" style="margin:-6px 0 10px">${fmtDate(p.date_out)} → ${fmtDate(p.date_back)} · ${esc(p.email || '')}</div>
+    ${closed ? `<div class="infobox">${esc(t('st_closed'))} · ${esc(fmtTs(p.returned_at))} · <a href="/api/protocols/${id}/pdf?kind=ret" target="_blank" rel="noopener">PDF</a></div>` : ''}
+    <div class="card"><div class="row">
+      <div><label style="margin-top:0" for="r_fuel">${esc(t('fuel'))}</label><input id="r_fuel" value="${esc(p.fuel || '')}" placeholder="3/4" ${closed ? 'disabled' : ''}></div>
+      <div><label style="margin-top:0" for="r_km">${esc(t('km'))}</label><input id="r_km" type="number" inputmode="numeric" value="${p.km ?? ''}" placeholder="48210" ${closed ? 'disabled' : ''}></div>
+    </div></div>
+    <button class="btn ghost" id="r_ai">🤖 ${esc(t('ai_btn'))}</button>
+    <div id="r_aisum"></div>
+    <div class="progress" id="r_prog"></div><div class="bar"><i id="r_bar"></i></div>
+    <div class="colhead"><div>${esc(t('col_out'))}</div><div>${esc(t('col_ret'))}</div></div>
+    <div id="r_rows"></div>
+    <div class="card">
+      <label style="margin-top:0">${esc(t('return_sig'))}</label>
+      <canvas class="sig" id="r_sig"></canvas>
+      ${closed ? '' : `<button class="btn ghost small" id="r_sigclr">${esc(t('clear_sig'))}</button>`}
+    </div>
+  </main>
+  ${closed ? '' : `<div class="bottom"><div class="inner">
+    <button class="btn ghost" id="r_save">${esc(t('save'))}</button>
+    <button class="btn green" id="r_finish">${esc(t('finish_pdf'))}</button>
+  </div></div>`}`;
+  bindHeader(() => route());
+  const sig = new SigPad($('#r_sig') as HTMLCanvasElement, p.sig_ret);
+  if (!closed) $('#r_sigclr').onclick = () => sig.clear();
+
+  const has = (z: number) => !!shots[key('ret', z, 'main')];
+  const nextMissing = () => { for (let z = 1; z <= ZONE_COUNT; z++) if (!has(z)) return z; return 0; };
+  const aiZone = (z: number) => ai?.zones?.find((x: any) => x.zone === z);
+
+  function renderRows() {
+    const nx = closed ? 0 : nextMissing();
+    const n = Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).filter(has).length;
+    $('#r_prog').textContent = t('progress_ret', { n });
+    ($('#r_bar') as HTMLElement).style.width = `${(n / ZONE_COUNT) * 100}%`;
+    $('#r_aisum').innerHTML = ai?.summary ? `<div class="infobox">🤖 ${esc(ai.summary)}</div>` : '';
+    $('#r_rows').innerHTML = Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).map((z) => {
+      const a = shots[key('out', z, 'main')], b = shots[key('ret', z, 'main')];
+      const ac = shots[key('out', z, 'close')], bc = shots[key('ret', z, 'close')];
+      const az = aiZone(z);
+      const dmg = z in dmgRet;
+      const pend = isPending(id, 'ret', z, 'main');
+      return `<div class="rrow ${b ? 'done' : ''} ${z === nx ? 'next' : ''}" id="rz${z}">
+        <div class="head"><span>${z}. ${esc(zname(z))}</span>${closed ? '' : `<button class="dmgbtn ${dmg ? 'on' : ''}" data-dmg="${z}" aria-label="${esc(t('damage'))}">⚠</button>`}</div>
+        <div class="pair">
+          <div class="ph" ${a ? `data-big="${esc(shotSrc(a, 'full'))}" style="background-image:url(${shotSrc(a)})"` : ''}>${a ? '' : esc(t('no_photo'))}</div>
+          <div class="ph" ${closed ? (b ? `data-big="${esc(shotSrc(b, 'full'))}"` : '') : `data-shoot="${z}"`} style="${b ? `background-image:url(${shotSrc(b)})` : ''}">${b ? `${pend ? '<span class="pend" style="position:absolute;top:4px;left:6px">⏳</span>' : ''}${closed ? '' : `<span class="zoom" data-big="${esc(shotSrc(b, 'full'))}" aria-label="${esc(t('view'))}">🔍</span>`}` : `📷 ${esc(t('shoot'))}`}</div>
+        </div>
+        ${z in dmgOut ? `<div class="note">⚠ ${esc(t('at_handover'))}: ${esc(dmgOut[z] || t('damage'))}${ac ? ` · <a href="#" data-big="${esc(shotSrc(ac, 'full'))}">${esc(t('closeup'))}</a>` : ''}</div>` : ''}
+        ${dmg && !openDmg.has(z) ? `<div class="note" style="color:var(--red)">⚠ ${esc(t('at_return'))}: ${esc(dmgRet[z] || t('damage'))}${bc ? ` · <a href="#" data-big="${esc(shotSrc(bc, 'full'))}">${esc(t('closeup'))}</a>` : ''}</div>` : ''}
+        ${az ? `<div class="ai ${az.new_damage ? 'bad' : 'ok'}">🤖 ${esc(az.text)}</div>` : ''}
+      </div>
+      ${!closed && dmg && openDmg.has(z) ? `<div class="dmg">
+        <input data-note="${z}" value="${esc(dmgRet[z])}" placeholder="${esc(t('damage_ph'))}">
+        <div class="row" style="margin-top:6px;align-items:center">
+          <button class="btn ghost small" data-close="${z}">📷 ${esc(t('closeup'))}</button>
+          ${bc ? `<span class="thumb" data-big="${esc(shotSrc(bc, 'full'))}" style="background-image:url(${shotSrc(bc)});flex:none"></span>` : ''}
+          <button class="btn ghost small" data-dmgoff="${z}" style="flex:none;width:auto">✕ ${esc(t('remove_mark'))}</button>
+        </div></div>` : ''}`;
+    }).join('');
+  }
+  renderRows();
+
+  $('#r_rows').addEventListener('click', (e) => {
+    const el = e.target as HTMLElement;
+    const big = el.closest('[data-big]') as HTMLElement | null;
+    if (big) { e.preventDefault(); return showBig(big.dataset.big!); }
+    const dmgBtn = el.closest('[data-dmg]') as HTMLElement | null;
+    if (dmgBtn) {
+      const z = Number(dmgBtn.dataset.dmg);
+      if (!(z in dmgRet)) { dmgRet[z] = ''; openDmg.add(z); } else if (openDmg.has(z)) openDmg.delete(z); else openDmg.add(z);
+      renderRows();
+      if (openDmg.has(z)) ($(`[data-note="${z}"]`) as HTMLInputElement)?.focus();
+      return;
+    }
+    const off = el.closest('[data-dmgoff]') as HTMLElement | null;
+    if (off) { const z = Number(off.dataset.dmgoff); delete dmgRet[z]; openDmg.delete(z); delete shots[key('ret', z, 'close')]; renderRows(); return; }
+    const close = el.closest('[data-close]') as HTMLElement | null;
+    if (close) { const z = Number(close.dataset.close); return openCamera(async (f) => { await takePhoto(f, id, 'ret', z, 'close', shots); renderRows(); }); }
+    const sh = el.closest('[data-shoot]') as HTMLElement | null;
+    if (sh) {
+      const z = Number(sh.dataset.shoot);
+      openCamera(async (f) => {
+        await takePhoto(f, id, 'ret', z, 'main', shots);
+        renderRows();
+        const nx = nextMissing();
+        if (nx) setTimeout(() => document.getElementById(`rz${nx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+        else toast(t('all_24_ret_done'));
+      });
+    }
+  });
+  $('#r_rows').addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.dataset.note) dmgRet[Number(el.dataset.note)] = el.value;
+  });
+  const off = onQueue((ev) => { if (ev.type === 'change' && !(document.activeElement as HTMLElement)?.dataset?.note) renderRows(); });
+  cleanup = () => off();
+
+  $('#r_ai').onclick = async () => {
+    if (!S.ai) return toast(t('ai_not_configured'), 5000);
+    if (pending(id).some((j) => j.type === 'photo')) return toast(t('ai_wait_upload'), 5000);
+    if (!Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).some(has)) return toast(t('ai_need_photos'));
+    const b = $('#r_ai') as HTMLButtonElement;
+    b.disabled = true; b.textContent = `🤖 ${t('ai_running')}`;
+    try {
+      ai = await post(`/api/protocols/${id}/ai`, { lang: lang() });
+      const bad = ai.zones.filter((z: any) => z.new_damage).length;
+      toast(bad ? t('ai_found', { n: bad }) : t('ai_none'), 6000);
+      renderRows();
+    } catch (e) { toast(`${t('ai_failed')}: ${errText(e)}`, 6000); }
+    finally { b.disabled = false; b.textContent = `🤖 ${t('ai_btn')}`; }
+  };
+
+  if (closed) return;
+  const save = async (finish: boolean) => {
+    const n = Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).filter(has).length;
+    if (finish && n < ZONE_COUNT && !confirm(t('finish_missing', { n: ZONE_COUNT - n }))) return;
+    const body = {
+      fuel: $<HTMLInputElement>('#r_fuel').value.trim(), km: $<HTMLInputElement>('#r_km').value.trim(), sig: sig.data(),
+      damages: Object.entries(dmgRet).map(([zone, note]) => ({ zone: Number(zone), note })), finish,
+      plate: p.plate, contract: p.contract,
+    };
+    await enqueue({ type: 'save', protocolId: id, method: 'PUT', url: `/api/protocols/${id}/return`, body, what: 'return' });
+    S.tab = finish ? 'closed' : 'review';
+    toast(navigator.onLine ? t('saving') : t('saving_offline'));
+    go('#/home');
+  };
+  $('#r_save').onclick = () => save(false);
+  $('#r_finish').onclick = () => save(true);
+}
+
+// ---------------------------------------------------------------- management (manager only)
+async function screenAdmin(tab: string) {
+  if (S.me?.role !== 'manager') return go('#/home');
+  const tabs = ['workers', 'contracts', 'backup', 'health'];
+  app.innerHTML = `${header()}<main>
+    <h2>⚙ ${esc(t('management'))}</h2>
+    <div class="tabs">${tabs.map((k) => `<button class="${k === tab ? 'on' : ''}" data-go="#/admin/${k}">${esc(t(`adm_${k}`))}</button>`).join('')}</div>
+    <div id="adm"></div></main>`;
+  bindHeader(() => screenAdmin(tab));
+  const box = $('#adm');
+  try {
+    if (tab === 'workers') await admWorkers(box);
+    else if (tab === 'contracts') await admContracts(box);
+    else if (tab === 'backup') admBackup(box);
+    else await admHealth(box);
+  } catch (e) { box.innerHTML = `<p class="err">${esc(errText(e))}</p>`; }
+}
+
+async function admWorkers(box: HTMLElement) {
+  const { users } = await get('/api/users');
+  box.innerHTML = `
+    ${users.map((u: any) => `<div class="item"><div class="body">
+      <div class="title">${esc(u.name)} <span class="note">@${esc(u.username)} · ${esc(t(`role_${u.role}`))}</span></div>
+      <div class="row">
+        <button class="btn ghost small" data-pw="${u.id}" data-name="${esc(u.name)}">🔑 ${esc(t('reset_pw'))}</button>
+        ${u.id !== S.me!.id ? `<button class="btn ghost small" data-rm="${u.id}" data-name="${esc(u.name)}" style="color:var(--red);border-color:var(--red)">✕ ${esc(t('remove'))}</button>` : ''}
+      </div></div></div>`).join('')}
+    <div class="card"><h3 style="margin-top:0">+ ${esc(t('add_worker'))}</h3>
+      <label>${esc(t('worker_name'))}</label><input id="u_name">
+      <label>${esc(t('username'))}</label><input id="u_user" autocapitalize="none" autocomplete="off">
+      <label>${esc(t('password'))}</label><input id="u_pw" autocomplete="off">
+      <label>${esc(t('role'))}</label><select class="big" id="u_role"><option value="worker">${esc(t('role_worker'))}</option><option value="manager">${esc(t('role_manager'))}</option></select>
+      <div class="err" id="u_err"></div>
+      <button class="btn green" id="u_add">${esc(t('add'))}</button></div>`;
+  $('#u_add').onclick = async () => {
+    try {
+      await post('/api/users', { name: $<HTMLInputElement>('#u_name').value, username: $<HTMLInputElement>('#u_user').value, password: $<HTMLInputElement>('#u_pw').value, role: $<HTMLSelectElement>('#u_role').value });
+      toast(t('done')); admWorkers(box);
+    } catch (e) { $('#u_err').textContent = e instanceof HttpError && e.status === 400 ? t('user_invalid') : errText(e); }
+  };
+  box.querySelectorAll<HTMLElement>('[data-pw]').forEach((b) => (b.onclick = async () => {
+    const pw = prompt(t('new_pw_for', { name: b.dataset.name! }));
+    if (pw == null) return;
+    if (pw.length < 6) return toast(t('pw_short'));
+    try { await put(`/api/users/${b.dataset.pw}/password`, { password: pw }); toast(t('done')); } catch (e) { toast(errText(e)); }
+  }));
+  box.querySelectorAll<HTMLElement>('[data-rm]').forEach((b) => (b.onclick = async () => {
+    if (!confirm(t('confirm_remove', { name: b.dataset.name! }))) return;
+    try { await del(`/api/users/${b.dataset.rm}`); admWorkers(box); } catch (e) { toast(errText(e)); }
+  }));
+}
+
+async function admContracts(box: HTMLElement) {
+  let offset = 0;
+  box.innerHTML = `<input id="c_q" type="search" placeholder="${esc(t('search_ph'))}" autocapitalize="characters"><div id="c_list" style="margin-top:8px"></div>
+    <button class="btn ghost small more" id="c_more" hidden>${esc(t('show_more'))}</button>`;
+  const load = async (append: boolean) => {
+    if (!append) offset = 0;
+    const qv = ($('#c_q') as HTMLInputElement).value.trim();
+    const r = await get(`/api/protocols?branch=${S.branch}&offset=${offset}&limit=30${qv ? `&q=${encodeURIComponent(qv)}` : ''}`);
+    const html = r.items.map((i: any) => `<div class="item"><div class="body">
+      <div class="st ${i.status}">${esc(STATUS_LABEL(i.status))}</div>
+      <div class="title">${esc(i.plate || '—')} · ${esc(i.contract || '—')}</div>
+      <div class="note">${fmtDate(i.date_out)} → ${fmtDate(i.date_back)} · ${esc(t('photos_n', { n: i.photos_out }))} · ${esc(i.updated_name || '')}</div>
+      <div class="row">
+        <a class="btn ghost small" style="text-align:center;line-height:40px;text-decoration:none" href="/api/protocols/${i.id}/pdf?kind=${i.status === 'closed' || i.status === 'review' ? 'ret' : 'out'}" target="_blank" rel="noopener">PDF</a>
+        <button class="btn ghost small" data-open="${i.id}" data-st="${i.status}">${esc(t('open'))}</button>
+        <button class="btn ghost small" data-delp="${i.id}" data-name="${esc(i.plate || i.contract)}" style="color:var(--red);border-color:var(--red)">✕</button>
+      </div></div></div>`).join('');
+    const list = $('#c_list');
+    if (append) list.insertAdjacentHTML('beforeend', html); else list.innerHTML = html || `<p class="note">${esc(t('empty'))}</p>`;
+    offset += r.items.length;
+    $('#c_more').hidden = !r.more;
+  };
+  let timer = 0;
+  $('#c_q').oninput = () => { clearTimeout(timer); timer = window.setTimeout(() => load(false), 250); };
+  $('#c_more').onclick = () => load(true);
+  box.addEventListener('click', async (e) => {
+    const el = e.target as HTMLElement;
+    const o = el.closest('[data-open]') as HTMLElement | null;
+    if (o) return go(o.dataset.st === 'saved' ? `#/handover/${o.dataset.open}` : `#/return/${o.dataset.open}`);
+    const d = el.closest('[data-delp]') as HTMLElement | null;
+    if (d && confirm(t('confirm_delete_protocol', { name: d.dataset.name! }))) {
+      try { await del(`/api/protocols/${d.dataset.delp}`); load(false); } catch (er) { toast(errText(er)); }
+    }
+  });
+  await load(false);
+}
+
+function admBackup(box: HTMLElement) {
+  box.innerHTML = `<div class="card"><h3 style="margin-top:0">${esc(t('backup_title'))}</h3>
+      <p class="note">${esc(t('backup_hint'))}</p>
+      <a class="btn green" href="/api/admin/backup" style="text-align:center;line-height:56px;text-decoration:none">⬇ ${esc(t('backup_download'))}</a></div>
+    <div class="card"><h3 style="margin-top:0">${esc(t('restore_title'))}</h3>
+      <div class="warnbox">${esc(t('restore_warn'))}</div>
+      <input type="file" id="b_file" accept=".zip,application/zip">
+      <button class="btn red" id="b_restore">${esc(t('restore_btn'))}</button>
+      <div id="b_res" class="note"></div></div>`;
+  $('#b_restore').onclick = async () => {
+    const f = ($('#b_file') as HTMLInputElement).files?.[0];
+    if (!f) return toast(t('choose_file'));
+    if (!confirm(t('restore_confirm'))) return;
+    const fd = new FormData(); fd.append('file', f);
+    $('#b_res').textContent = t('restoring');
+    try {
+      const r = await post('/api/admin/restore', fd);
+      $('#b_res').textContent = t('restore_done', { n: r.protocols });
+      S.me = null; setTimeout(() => go('#/login'), 1500);
+    } catch (e) { $('#b_res').textContent = errText(e); }
+  };
+}
+
+async function admHealth(box: HTMLElement) {
+  const h = await get('/api/admin/health');
+  const okc = (ok: boolean) => `<span class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✕'}</span>`;
+  box.innerHTML = `<div class="card"><table class="kv">
+    <tr><td>${esc(t('h_server'))}</td><td>${okc(true)} ${esc(h.server.version)} · ${Math.round(h.server.uptime / 60)} min</td></tr>
+    <tr><td>${esc(t('h_db'))}</td><td>${okc(h.db.ok)} ${h.db.ok ? `${h.db.ms} ms` : esc(h.db.error)}</td></tr>
+    <tr><td>${esc(t('h_storage'))}</td><td>${okc(h.storage.ok)} ${esc(h.storageType)} ${h.storage.ok ? `${h.storage.ms} ms` : esc(h.storage.error)}</td></tr>
+    <tr><td>${esc(t('h_mail'))}</td><td>${okc(h.mail.ok)} ${esc(h.mail.provider)}</td></tr>
+    <tr><td>AI</td><td>${okc(h.ai.ok)} ${h.ai.ok ? '' : esc(t('ai_not_configured'))}</td></tr>
+    <tr><td>${esc(t('h_backup'))}</td><td>${h.lastBackup ? esc(fmtTs(h.lastBackup)) : `<span class="bad">${esc(t('never'))}</span>`}</td></tr>
+    <tr><td>${esc(t('h_queue'))}</td><td>${pending().length}</td></tr>
+  </table></div>
+  <button class="btn ghost small" id="h_re">↻ ${esc(t('refresh'))}</button>`;
+  $('#h_re').onclick = () => admHealth(box);
+}
+
+// ---------------------------------------------------------------- start
+document.documentElement.lang = lang();
+void route();
+kick();

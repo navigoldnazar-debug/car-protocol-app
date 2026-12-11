@@ -1,0 +1,55 @@
+{
+  "name": "car-protocol-app",
+  "version": "1.0.0",
+  "description": "Car handover/return protocol (CZ/PL)",
+  "main": "dist/server/index.js",
+  "scripts": {
+    "build:client": "esbuild src/client/main.ts --bundle --minify --sourcemap --target=es2020 --outfile=public/app.js",
+    "build:server": "tsc -p tsconfig.json",
+    "build": "npm run build:client && npm run build:server",
+    "start": "node dist/server/index.js",
+    "dev": "npm run build:client && tsx --env-file-if-exists=.env src/server/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/navigoldnazar-debug/car-protocol-app.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/navigoldnazar-debug/car-protocol-app/issues"
+  },
+  "homepage": "https://github.com/navigoldnazar-debug/car-protocol-app#readme",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/multipart": "^10.1.9",
+    "@fastify/static": "^11.0.0",
+    "archiver": "^8.0.0",
+    "bcryptjs": "^3.0.3",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "fastify": "^5.12.9",
+    "pdfkit": "^0.21.0",
+    "pg": "^8.23.1",
+    "yauzl": "^3.4.0"
+  },
+  "devDependencies": {
+    "@types/archiver": "^8.0.0",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^26.6.12",
+    "@types/pdfkit": "^0.17.7",
+    "@types/pg": "^8.23.1",
+    "@types/yauzl": "^3.4.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
