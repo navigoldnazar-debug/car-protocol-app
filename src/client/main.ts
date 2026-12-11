@@ -1,7 +1,7 @@
 import { get, post, put, del, uuid, HttpError } from './api';
 import { compress } from './image';
 import { SigPad } from './sig';
-import { enqueue, onQueue, pending, kick, type Job } from './queue';
+import { enqueue, onQueue, pending, kick, uploadingNow, isOffline, type Job } from './queue';
 import { t, lang, setLang, LANG_LABELS } from './i18n';
 import { ZONES, ZONE_COUNT, LANGS, type Lang } from '../shared/zones';
 
@@ -66,7 +66,10 @@ function openCamera(cb: (f: File) => void) { camCb = cb; cam.click(); }
 onQueue((ev) => {
   if (ev.type === 'change') updateUploadBadge();
   if (ev.type === 'auth') { toast(t('session_expired')); go('#/login'); }
-  if (ev.type === 'failed') toast(`${t('upload_failed')}: ${errText(ev.error)}`, 6000);
+  if (ev.type === 'failed') {
+    if (ev.job.type === 'photo' && !ev.error) toast(t('photo_lost', { zone: `${ev.job.zone}. ${zname(ev.job.zone)}` }), 8000);
+    else toast(`${t('upload_failed')}: ${errText(ev.error)}`, 6000);
+  }
   if (ev.type === 'done' && ev.job.type === 'save') reportSave(ev.job, ev.result);
 });
 
@@ -95,10 +98,13 @@ function mailErr(code?: string) {
 function updateUploadBadge() {
   const b = document.getElementById('upbadge');
   if (!b) return;
-  const n = pending().length;
-  b.hidden = n === 0;
-  b.textContent = `⬆ ${n}`;
-  b.title = t('uploading');
+  const n = pending().filter((j) => j.type === 'photo').length;
+  const saves = pending().filter((j) => j.type === 'save').length;
+  b.hidden = n + saves === 0;
+  b.classList.toggle('off', isOffline());
+  b.classList.toggle('busy', uploadingNow() > 0);
+  b.innerHTML = isOffline() ? `<span class="dot"></span>${n || saves}` : `<span class="spin"></span>${n || saves}`;
+  b.title = isOffline() ? t('offline_wait') : t('uploading');
 }
 
 // ---------------------------------------------------------------- layout
@@ -141,6 +147,10 @@ function bindHeader(rerender: () => void) {
       S.me = null; go('#/login');
     });
     setTimeout(() => document.addEventListener('click', () => m.remove(), { once: true }));
+  };
+  $('#upbadge').onclick = () => {
+    const n = pending().filter((j) => j.type === 'photo').length;
+    toast(isOffline() ? t('offline_wait') : t('uploading_n', { n }), 4000);
   };
   updateUploadBadge();
 }
@@ -326,7 +336,7 @@ function mergePendingShots(protocolId: string, shots: Shots) {
   for (const j of pending(protocolId)) {
     if (j.type !== 'photo') continue;
     const k = key(j.side, j.zone, j.kind);
-    if (!shots[k]?.local) shots[k] = { ...shots[k], local: URL.createObjectURL(j.thumb) };
+    if (!shots[k]?.local) shots[k] = { ...shots[k], local: URL.createObjectURL(new Blob([j.thumb], { type: 'image/jpeg' })) };
   }
 }
 

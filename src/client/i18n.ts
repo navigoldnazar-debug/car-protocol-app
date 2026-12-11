@@ -5,6 +5,7 @@ export const LANG_LABELS: Record<Lang, string> = { cs: 'CZ', en: 'EN', pl: 'PL',
 type Dict = Record<string, string>;
 
 const ru: Dict = {
+  photo_lost: 'Фото «{zone}» не сохранилось на телефоне — переснимите его', offline_wait: 'Нет связи: фото сохранены на телефоне и загрузятся сами', uploading_n: 'Загружается фото: {n}. Можно продолжать работу.',
   branch: 'Филиал', theme: 'Тема', currency: 'Валюта', management: 'Управление', logout: 'Выйти',
   logout_pending: 'Ещё не все фото загружены. Если выйти, они загрузятся после следующего входа. Выйти?',
   session_expired: 'Нужно войти заново', uploading: 'Загружается на сервер', upload_failed: 'Сервер не принял',
@@ -56,6 +57,7 @@ const ru: Dict = {
 };
 
 const cs: Dict = {
+  photo_lost: 'Fotka „{zone}“ se v telefonu neuložila — vyfoťte ji znovu', offline_wait: 'Bez připojení: fotky jsou v telefonu a nahrají se samy', uploading_n: 'Nahrává se fotek: {n}. Můžete pokračovat.',
   branch: 'Pobočka', theme: 'Motiv', currency: 'Měna', management: 'Správa', logout: 'Odhlásit',
   logout_pending: 'Ještě se nenahrály všechny fotky. Po odhlášení se nahrají po dalším přihlášení. Odhlásit?',
   session_expired: 'Přihlaste se znovu', uploading: 'Nahrává se na server', upload_failed: 'Server nepřijal',
@@ -107,6 +109,7 @@ const cs: Dict = {
 };
 
 const pl: Dict = {
+  photo_lost: 'Zdjęcie „{zone}” nie zapisało się w telefonie — zrób je ponownie', offline_wait: 'Brak połączenia: zdjęcia są w telefonie i wyślą się same', uploading_n: 'Wysyłanie zdjęć: {n}. Możesz dalej pracować.',
   branch: 'Oddział', theme: 'Motyw', currency: 'Waluta', management: 'Zarządzanie', logout: 'Wyloguj',
   logout_pending: 'Nie wszystkie zdjęcia są wysłane. Wyślą się po następnym zalogowaniu. Wylogować?',
   session_expired: 'Zaloguj się ponownie', uploading: 'Wysyłanie na serwer', upload_failed: 'Serwer nie przyjął',
@@ -158,6 +161,7 @@ const pl: Dict = {
 };
 
 const en: Dict = {
+  photo_lost: 'Photo "{zone}" was lost on the phone — please retake it', offline_wait: 'Offline: photos are kept on the phone and will upload automatically', uploading_n: 'Uploading photos: {n}. You can keep working.',
   branch: 'Branch', theme: 'Theme', currency: 'Currency', management: 'Management', logout: 'Log out',
   logout_pending: 'Some photos are not uploaded yet. They will upload after the next login. Log out?',
   session_expired: 'Please log in again', uploading: 'Uploading to the server', upload_failed: 'Server refused',
