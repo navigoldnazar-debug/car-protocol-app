@@ -7,6 +7,7 @@ import { buildPdf, pdfLangForBranch } from './pdf.js';
 import { sendMail, mailConfigured } from './mail.js';
 import { aiCompare, aiConfigured } from './ai.js';
 import { ZONE_COUNT, LANGS, type Lang } from '../shared/zones.js';
+import { ACC_KEYS } from '../shared/accessories.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -17,6 +18,7 @@ const dateOrNull = (v: unknown) => (typeof v === 'string' && DATE.test(v) ? v : 
 const branchOf = (v: unknown) => (v === 'PL' ? 'PL' : 'CZ');
 // A worker tied to a branch always works in that branch, whatever the phone asks for.
 const branchFor = (req: FastifyRequest, v: unknown) => req.user?.branch || branchOf(v);
+const accOf = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((k) => typeof k === 'string' && ACC_KEYS.includes(k)))] : []);
 const branchOrNull = (v: unknown) => (v === 'CZ' || v === 'PL' ? v : null);
 const langOf = (v: unknown): Lang => (LANGS.includes(v as Lang) ? (v as Lang) : 'cs');
 const sigOf = (v: unknown) => (typeof v === 'string' && v.startsWith('data:image/png;base64,') && v.length < 400_000 ? v : null);
@@ -140,7 +142,7 @@ export async function routes(app: FastifyInstance) {
     const counts = await q<{ status: string; n: string }>(`SELECT status, count(*) AS n FROM protocols WHERE branch = $1 AND status <> 'draft' GROUP BY status`, [branch]);
     const review = await q(`SELECT id, plate, contract FROM protocols WHERE branch = $1 AND status = 'review' ORDER BY updated_at DESC LIMIT 50`, [branch]);
     const overdue = await q(`SELECT id, plate, contract, date_back FROM protocols WHERE branch = $1 AND status = 'out' AND date_back < current_date ORDER BY date_back LIMIT 50`, [branch]);
-    const c: Record<string, number> = { saved: 0, out: 0, review: 0, closed: 0 };
+    const c: Record<string, number> = { saved: 0, ready: 0, out: 0, review: 0, closed: 0 };
     for (const r of counts) c[r.status] = Number(r.n);
     return { counts: c, review, overdue };
   });
@@ -152,7 +154,7 @@ export async function routes(app: FastifyInstance) {
     const offset = Math.max(Number(qs.offset) || 0, 0);
     const where: string[] = ['p.branch = $1', `p.status <> 'draft'`];
     const params: unknown[] = [branch];
-    const statuses = String(qs.status || '').split(',').filter((s) => ['saved', 'out', 'review', 'closed'].includes(s));
+    const statuses = String(qs.status || '').split(',').filter((s) => ['saved', 'ready', 'out', 'review', 'closed'].includes(s));
     if (statuses.length) { params.push(statuses); where.push(`p.status = ANY($${params.length})`); }
     const search = str(qs.q, 60).toUpperCase().replace(/\s+/g, '');
     if (search) {
@@ -260,14 +262,17 @@ export async function routes(app: FastifyInstance) {
       [id, branchFor(req, b?.branch), userId]);
     await saveDamages(id, 'out', damagesOf(b?.damages), userId);
     const n = await countMain(id, 'out');
-    const status = n >= ZONE_COUNT ? 'out' : 'saved';
+    // fewer than 24 photos → «Сохранённые»; 24 photos + «Сохранить» → prepared, waits for the client;
+    // 24 photos + «Сохранить и отправить» → handed over. A car already handed over stays handed over.
+    const status = n < ZONE_COUNT ? 'saved' : b?.send || existing?.status === 'out' ? 'out' : 'ready';
     await q(
       `UPDATE protocols SET date_out = $2, date_back = $3, plate = $4, contract = $5, email = $6, sig_out = $7,
          status = $8, handed_at = CASE WHEN $8 = 'out' THEN COALESCE(handed_at, now()) ELSE NULL END,
-         updated_by = $9, updated_at = now()
+         updated_by = $9, updated_at = now(), accessories = $10, acc_note = $11
        WHERE id = $1`,
-      [id, dateOrNull(b?.dateOut), dateOrNull(b?.dateBack), plate, contract, email, sigOf(b?.sig), status, userId]);
-    await logEvent(id, userId, status === 'out' ? 'handover' : 'save', { photos: n, send: !!b?.send });
+      [id, dateOrNull(b?.dateOut), dateOrNull(b?.dateBack), plate, contract, email, sigOf(b?.sig), status, userId,
+        JSON.stringify(accOf(b?.accessories)), str(b?.accNote, 300)]);
+    await logEvent(id, userId, status === 'out' ? 'handover' : status === 'ready' ? 'prepared' : 'save', { photos: n, send: !!b?.send });
 
     let mail: { sent: boolean; mailError?: string } = { sent: false };
     if (b?.send) {
@@ -300,11 +305,11 @@ export async function routes(app: FastifyInstance) {
     const km = Number.isFinite(kmNum) && String(b?.km ?? '').trim() !== '' ? Math.round(kmNum) : null;
     const status = b?.finish ? 'closed' : 'review';
     await q(
-      `UPDATE protocols SET fuel = $2, km = $3, sig_ret = $4, status = $5,
+      `UPDATE protocols SET fuel = $2, km = $3, sig_ret = $4, status = $5, acc_ret = $7,
          returned_at = CASE WHEN $5 = 'closed' THEN now() ELSE returned_at END,
          checking_by = CASE WHEN $5 = 'closed' THEN NULL ELSE checking_by END,
          updated_by = $6, updated_at = now() WHERE id = $1`,
-      [id, str(b?.fuel, 30), km, sigOf(b?.sig), status, userId]);
+      [id, str(b?.fuel, 30), km, sigOf(b?.sig), status, userId, JSON.stringify(accOf(b?.accRet))]);
     await logEvent(id, userId, b?.finish ? 'return_closed' : 'return_saved');
     let mail: { sent: boolean; mailError?: string } = { sent: false };
     if (b?.finish) {

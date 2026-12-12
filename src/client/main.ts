@@ -4,6 +4,7 @@ import { SigPad } from './sig';
 import { enqueue, onQueue, pending, kick, uploadingNow, isOffline, type Job } from './queue';
 import { t, lang, setLang, LANG_LABELS } from './i18n';
 import { ZONES, ZONE_COUNT, LANGS, type Lang } from '../shared/zones';
+import { ACCESSORIES, accName } from '../shared/accessories';
 
 // ---------------------------------------------------------------- helpers
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
@@ -51,7 +52,7 @@ const S = {
   ai: false,
   mail: false,
   branch: pref('cp_branch', 'CZ') as 'CZ' | 'PL',
-  tab: 'all' as 'all' | 'saved' | 'out' | 'review' | 'closed',
+  tab: 'all' as 'all' | 'saved' | 'ready' | 'out' | 'review' | 'closed',
 };
 
 const app = $('#app');
@@ -85,6 +86,8 @@ function reportSave(job: Job & { type: 'save' }, r: any) {
     if (r.status === 'out') {
       if ((job.body as any).send) toast(r.sent ? t('handed_sent', { email: (job.body as any).email }) : `${t('handed_out')} ${t('mail_not_sent')}: ${mailErr(r.mailError)}`, 7000);
       else toast(`${name} — ${t('handed_out')}`, 4000);
+    } else if (r.status === 'ready') {
+      toast(`${name} — ${t('saved_ready')}`, 6000);
     } else {
       const more = (job.body as any).send ? ` ${t('mail_not_sent')}: ${mailErr('photos_missing')}` : '';
       toast(`${t('saved_to_saved', { n: r.photos })}${more}`, 7000);
@@ -237,7 +240,7 @@ async function route() {
     case 'return': return parts[1] ? screenReturn(parts[1]) : screenReturnSearch();
     case 'admin': return screenAdmin(parts[1] || 'workers');
     default:
-      if (parts[0] === 'home' && ['all', 'saved', 'out', 'review', 'closed'].includes(parts[1])) S.tab = parts[1] as any;
+      if (parts[0] === 'home' && ['all', 'saved', 'ready', 'out', 'review', 'closed'].includes(parts[1])) S.tab = parts[1] as any;
       return screenHome();
   }
 }
@@ -299,6 +302,7 @@ function itemCard(i: any): string {
   const pdfA = (k: 'out' | 'ret', label: string) => `<a class="btn ghost small" href="${pdfUrl(i, k)}" target="_blank" rel="noopener">PDF ${esc(label)}</a>`;
   const btn =
     i.status === 'saved' ? `<button class="btn mint" data-go="#/handover/${i.id}">${esc(t('open_add_photos'))}</button>` :
+    i.status === 'ready' ? `<button class="btn lime" data-go="#/handover/${i.id}">🔑 ${esc(t('give_to_client'))}</button>` :
     i.status === 'out' ? `<button class="btn mint" data-go="#/return/${i.id}">${esc(t('take_return'))}</button>` :
     i.status === 'review' ? `<button class="btn mint" data-go="#/return/${i.id}">${esc(t('check_protocol'))}</button>` :
     `<div class="row">${pdfA('out', t('pdf_out'))}${pdfA('ret', t('pdf_ret'))}</div>`;
@@ -391,8 +395,8 @@ async function renderHomeData(append = false) {
       $('#stats').querySelectorAll<HTMLElement>('.stat').forEach((b) => (b.onclick = () => {
         S.tab = b.dataset.tab as any; ($('#q') as HTMLInputElement).value = ''; renderHomeData();
       }));
-      const total = ['saved', 'out', 'review', 'closed'].reduce((a, k) => a + (sum.counts[k] ?? 0), 0);
-      const tabs: (typeof S.tab)[] = ['all', 'saved', 'out', 'review', 'closed'];
+      const total = ['saved', 'ready', 'out', 'review', 'closed'].reduce((a, k) => a + (sum.counts[k] ?? 0), 0);
+      const tabs: (typeof S.tab)[] = ['all', 'saved', 'ready', 'out', 'review', 'closed'];
       $('#tabs').innerHTML = tabs.map((k) => `<button class="${k === S.tab && !qv ? 'on' : ''}" data-tab="${k}">${esc(t(`tab_${k}`))} · ${k === 'all' ? total : sum.counts[k] ?? 0}</button>`).join('');
       $('#tabs').querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab as any; ($('#q') as HTMLInputElement).value = ''; renderHomeData(); }));
       $('#sect').textContent = `${qv ? t('search_ph').split(':')[0] : S.tab === 'all' ? t('list_all') : t(`tab_${S.tab}`)} · ${branchFlag()} ${branchName()}`;
@@ -446,12 +450,12 @@ const drafts = new Map<string, { p: any; damages: Record<number, string> }>();
 async function screenHandover(id: string | null) {
   if (!id) {
     const nid = uuid();
-    drafts.set(nid, { p: { date_out: today(), date_back: '', plate: '', contract: '', email: '', sig_out: null, branch: S.branch, status: 'new' }, damages: {} });
+    drafts.set(nid, { p: { date_out: today(), date_back: '', plate: '', contract: '', email: '', sig_out: null, branch: S.branch, status: 'new', accessories: [], acc_note: '' }, damages: {} });
     history.replaceState(null, '', `#/handover/${nid}`);
     id = nid;
   }
   const pid = id;
-  let p: any = { date_out: today(), date_back: '', plate: '', contract: '', email: '', sig_out: null, branch: S.branch, status: 'new' };
+  let p: any = { date_out: today(), date_back: '', plate: '', contract: '', email: '', sig_out: null, branch: S.branch, status: 'new', accessories: [], acc_note: '' };
   const shots: Shots = {};
   let damages: Record<number, string> = {};
   try {
@@ -477,6 +481,7 @@ async function screenHandover(id: string | null) {
   app.innerHTML = `${header(undefined, 'out')}<main>
     <div class="eyebrow">${esc(t('handover'))} · ${p.branch === 'PL' ? '🇵🇱 Polska' : '🇨🇿 Česko'}</div>
     <h1>${p.plate ? esc(p.plate) : esc(t('new_handover'))}</h1>
+    ${p.status === 'ready' ? `<div class="infocard ready">🔑 ${esc(t('ready_info'))}</div>` : ''}
     <div class="card">
       <label for="f_out">1. ${esc(t('date_out'))}</label><input type="date" id="f_out" value="${esc(p.date_out || '')}">
       <label for="f_back">2. ${esc(t('date_back'))}</label><input type="date" id="f_back" value="${esc(p.date_back || '')}">
@@ -484,6 +489,9 @@ async function screenHandover(id: string | null) {
       <label for="f_contract">4. ${esc(t('contract'))}</label><input id="f_contract" value="${esc(p.contract)}" placeholder="PRG-0001234" autocapitalize="characters" autocomplete="off">
       <label for="f_email">5. ${esc(t('email'))}</label><input type="email" id="f_email" value="${esc(p.email)}" placeholder="client@example.com" autocapitalize="none" autocomplete="off" inputmode="email">
     </div>
+    <h3>${esc(t('accessories'))}</h3>
+    <div class="card"><div class="accgrid" id="h_acc">${ACCESSORIES.map((a) => `<button type="button" class="acc ${(p.accessories || []).includes(a.key) ? 'on' : ''}" data-acc="${a.key}">${esc(a[lang()])}</button>`).join('')}</div>
+      <input id="f_accnote" value="${esc(p.acc_note || '')}" placeholder="${esc(t('acc_note_ph'))}" style="margin-top:12px" autocomplete="off"></div>
     <h3>${esc(t('photos'))}</h3>
     <div class="progress" id="h_prog"></div><div class="bar"><i id="h_bar"></i></div>
     <div id="h_rows"></div>
@@ -506,7 +514,10 @@ async function screenHandover(id: string | null) {
     p.plate = $<HTMLInputElement>('#f_plate').value.trim(); p.contract = $<HTMLInputElement>('#f_contract').value.trim();
     p.email = $<HTMLInputElement>('#f_email').value.trim();
     p.sig_out = sig.data();
+    p.accessories = [...document.querySelectorAll<HTMLElement>('#h_acc .acc.on')].map((b) => b.dataset.acc!);
+    p.acc_note = $<HTMLInputElement>('#f_accnote').value.trim();
   }
+  document.querySelectorAll<HTMLElement>('#h_acc .acc').forEach((b) => (b.onclick = () => b.classList.toggle('on')));
   const has = (z: number) => !!(shots[key('out', z, 'main')]);
   const nextMissing = () => { for (let z = 1; z <= ZONE_COUNT; z++) if (!has(z)) return z; return 0; };
 
@@ -590,11 +601,12 @@ async function screenHandover(id: string | null) {
     const body = {
       branch: p.branch || S.branch, dateOut: p.date_out, dateBack: p.date_back, plate: p.plate, contract: p.contract, email: p.email,
       sig: sig.data(), damages: Object.entries(damages).map(([zone, note]) => ({ zone: Number(zone), note })), send,
+      accessories: p.accessories, accNote: p.acc_note,
     };
     await enqueue({ type: 'save', protocolId: pid, method: 'PUT', url: `/api/protocols/${pid}/handover`, body, what: 'handover' });
     drafts.delete(pid);
     const n = Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).filter(has).length;
-    S.tab = n === ZONE_COUNT ? 'out' : 'saved';
+    S.tab = n < ZONE_COUNT ? 'saved' : send || p.status === 'out' ? 'out' : 'ready';
     toast(navigator.onLine ? t('saved_local') : t('saving_offline'));
     go('#/home');
   };
@@ -635,7 +647,7 @@ async function screenReturn(id: string) {
   let r: any;
   try { r = await get(`/api/protocols/${id}`); } catch (e) { toast(errText(e)); return go('#/home'); }
   const p = r.protocol;
-  if (p.status === 'saved' || p.status === 'draft') return go(`#/handover/${id}`);
+  if (p.status === 'saved' || p.status === 'ready' || p.status === 'draft') return go(`#/handover/${id}`);
   const closed = p.status === 'closed';
   if (!closed) post(`/api/protocols/${id}/check`).catch(() => {});
   const shots: Shots = {};
@@ -655,6 +667,8 @@ async function screenReturn(id: string) {
       <div><label style="margin-top:0" for="r_fuel">${esc(t('fuel'))}</label><input id="r_fuel" value="${esc(p.fuel || '')}" placeholder="3/4" ${closed ? 'disabled' : ''}></div>
       <div><label style="margin-top:0" for="r_km">${esc(t('km'))}</label><input id="r_km" type="number" inputmode="numeric" value="${p.km ?? ''}" placeholder="48210" ${closed ? 'disabled' : ''}></div>
     </div></div>
+    ${(p.accessories || []).length ? `<h3>${esc(t('acc_check'))}</h3><div class="card"><div class="accgrid" id="r_acc">${(p.accessories as string[]).map((k) => `<button type="button" class="acc ${!p.acc_ret || p.acc_ret.includes(k) ? 'on' : ''}" data-acc="${esc(k)}" ${closed ? 'disabled' : ''}>${esc(accName(k, lang()))}</button>`).join('')}</div>
+      <div class="meta" style="margin-top:8px">${esc(t('acc_check_hint'))}${p.acc_note ? ` · ${esc(p.acc_note)}` : ''}</div></div>` : ''}
     <button class="btn ghost" id="r_ai">🤖 ${esc(t('ai_btn'))}</button>
     <div id="r_aisum"></div>
     <div class="progress" id="r_prog"></div><div class="bar"><i id="r_bar"></i></div>
@@ -672,6 +686,7 @@ async function screenReturn(id: string) {
   </div></div>`}`;
   bindHeader(() => route());
   const sig = new SigPad($('#r_sig') as HTMLCanvasElement, p.sig_ret);
+  if (!closed) document.querySelectorAll<HTMLElement>('#r_acc .acc').forEach((b) => (b.onclick = () => b.classList.toggle('on')));
   if (!closed) $('#r_sigclr').onclick = () => sig.clear();
 
   const has = (z: number) => !!shots[key('ret', z, 'main')];
@@ -769,6 +784,7 @@ async function screenReturn(id: string) {
       fuel: $<HTMLInputElement>('#r_fuel').value.trim(), km: $<HTMLInputElement>('#r_km').value.trim(), sig: sig.data(),
       damages: Object.entries(dmgRet).map(([zone, note]) => ({ zone: Number(zone), note })), finish,
       plate: p.plate, contract: p.contract, branch: p.branch,
+      accRet: [...document.querySelectorAll<HTMLElement>('#r_acc .acc.on')].map((b) => b.dataset.acc!),
     };
     await enqueue({ type: 'save', protocolId: id, method: 'PUT', url: `/api/protocols/${id}/return`, body, what: 'return' });
     S.tab = finish ? 'closed' : 'review';

@@ -190,3 +190,11 @@ h2{font-weight:800}
 .seg.br button:disabled{opacity:1}
 .seg.wbr{margin:10px 0 2px}.seg.wbr button{min-height:42px;font-size:15px;padding:0 14px}
 @media (max-width:440px){.tbn .tbi:nth-child(4){display:none}.hbr{font-size:14px;padding:0 10px}}
+.accgrid{display:flex;flex-wrap:wrap;gap:8px}
+.acc{border:1.5px solid var(--line);background:var(--card2);color:var(--segfg);border-radius:999px;min-height:44px;padding:0 14px;font-weight:700;font-size:15px;cursor:pointer}
+.acc.on{background:var(--lime);border-color:var(--lime);color:var(--lime-ink)}
+.acc.on::before{content:'✓ '}
+.acc:disabled{cursor:default}
+#r_acc .acc:not(.on){border-color:var(--red);color:var(--red)}
+.infocard.ready{border:1.5px solid var(--lime)}
+.item.s-ready .eb{color:var(--lime)}html:not(.dark) .item.s-ready .eb{color:#6d8a00}

@@ -5,6 +5,7 @@ import { q, one } from './db.js';
 import { storage } from './storage.js';
 import { config } from './config.js';
 import { ZONE_COUNT, zoneName, type Lang } from '../shared/zones.js';
+import { accName } from '../shared/accessories.js';
 
 const require = createRequire(import.meta.url);
 const fontDir = path.join(path.dirname(require.resolve('dejavu-fonts-ttf/package.json')), 'ttf');
@@ -13,28 +14,28 @@ const FONT_BOLD = path.join(fontDir, 'DejaVuSans-Bold.ttf');
 
 const T: Record<Lang, Record<string, string>> = {
   cs: {
-    handover: 'Předávací protokol', ret: 'Protokol o vrácení vozidla', branch: 'Pobočka', contract: 'Číslo smlouvy',
+    accessories: 'Příslušenství', accNone: 'žádné', accBack: 'vráceno', accMissing: 'CHYBÍ', handover: 'Předávací protokol', ret: 'Protokol o vrácení vozidla', branch: 'Pobočka', contract: 'Číslo smlouvy',
     plate: 'SPZ', dateOut: 'Datum výdeje', dateBack: 'Datum vrácení', email: 'E-mail klienta', fuel: 'Palivo',
     km: 'Stav km', created: 'Vytvořil', returnedBy: 'Vrácení převzal', signature: 'Podpis klienta', photos: 'Fotografie',
     atHandover: 'Při výdeji', atReturn: 'Při vrácení', damage: 'Poškození', noPhoto: 'bez fotografie', closeUp: 'Detail',
     generated: 'Vytvořeno', ai: 'Kontrola AI', noSig: 'bez podpisu', page: 'Strana',
   },
   pl: {
-    handover: 'Protokół wydania pojazdu', ret: 'Protokół zwrotu pojazdu', branch: 'Oddział', contract: 'Numer umowy',
+    accessories: 'Akcesoria', accNone: 'brak', accBack: 'zwrócono', accMissing: 'BRAK', handover: 'Protokół wydania pojazdu', ret: 'Protokół zwrotu pojazdu', branch: 'Oddział', contract: 'Numer umowy',
     plate: 'Nr rejestracyjny', dateOut: 'Data wydania', dateBack: 'Data zwrotu', email: 'E-mail klienta', fuel: 'Paliwo',
     km: 'Przebieg', created: 'Wydał', returnedBy: 'Zwrot przyjął', signature: 'Podpis klienta', photos: 'Zdjęcia',
     atHandover: 'Przy wydaniu', atReturn: 'Przy zwrocie', damage: 'Uszkodzenie', noPhoto: 'brak zdjęcia', closeUp: 'Zbliżenie',
     generated: 'Utworzono', ai: 'Kontrola AI', noSig: 'brak podpisu', page: 'Strona',
   },
   en: {
-    handover: 'Vehicle handover protocol', ret: 'Vehicle return protocol', branch: 'Branch', contract: 'Contract no.',
+    accessories: 'Accessories', accNone: 'none', accBack: 'returned', accMissing: 'MISSING', handover: 'Vehicle handover protocol', ret: 'Vehicle return protocol', branch: 'Branch', contract: 'Contract no.',
     plate: 'Plate', dateOut: 'Handover date', dateBack: 'Return date', email: 'Customer e-mail', fuel: 'Fuel',
     km: 'Mileage', created: 'Handed over by', returnedBy: 'Return taken by', signature: 'Customer signature', photos: 'Photos',
     atHandover: 'At handover', atReturn: 'At return', damage: 'Damage', noPhoto: 'no photo', closeUp: 'Close-up',
     generated: 'Generated', ai: 'AI check', noSig: 'not signed', page: 'Page',
   },
   ru: {
-    handover: 'Протокол выдачи автомобиля', ret: 'Протокол возврата автомобиля', branch: 'Филиал', contract: 'Номер договора',
+    accessories: 'Аксессуары', accNone: 'нет', accBack: 'вернули', accMissing: 'НЕ ВЕРНУЛИ', handover: 'Протокол выдачи автомобиля', ret: 'Протокол возврата автомобиля', branch: 'Филиал', contract: 'Номер договора',
     plate: 'Номер машины', dateOut: 'Дата выдачи', dateBack: 'Дата возврата', email: 'E-mail клиента', fuel: 'Топливо',
     km: 'Пробег', created: 'Выдал', returnedBy: 'Возврат принял', signature: 'Подпись клиента', photos: 'Фото',
     atHandover: 'При выдаче', atReturn: 'При возврате', damage: 'Повреждение', noPhoto: 'нет фото', closeUp: 'Крупный план',
@@ -109,6 +110,12 @@ export async function buildPdf(protocolId: string, kind: 'out' | 'ret', lang: La
   if (kind === 'ret') {
     rows.push([t.fuel, p.fuel || '—'], [t.km, p.km != null ? String(p.km) : '—'], [t.returnedBy, p.updated_name || '—']);
   }
+  const acc: string[] = Array.isArray(p.accessories) ? p.accessories : [];
+  const back: string[] | null = Array.isArray(p.acc_ret) ? p.acc_ret : null;
+  const accText = acc.length
+    ? acc.map((k) => kind === 'ret' && back ? `${accName(k, lang)} (${back.includes(k) ? t.accBack : t.accMissing})` : accName(k, lang)).join(', ')
+    : t.accNone;
+  rows.push([t.accessories, accText + (p.acc_note ? ` · ${p.acc_note}` : '')]);
   for (const [k, v] of rows) {
     const y = doc.y;
     doc.font('r').fontSize(10).fillColor('#555').text(k, 36, y, { width: 150 });

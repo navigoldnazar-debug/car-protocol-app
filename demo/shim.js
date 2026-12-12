@@ -19,7 +19,7 @@
     var p = Object.assign({ id: uid(), branch: branch, status: status, plate: plate, contract: contract, email: 'client@example.com',
       date_out: day(out), date_back: day(back), updated_at: ago(hrs), handed_at: status !== 'saved' ? ago(hrs + 2) : null,
       returned_at: status === 'closed' ? ago(hrs) : null, fuel: status === 'closed' || status === 'review' ? '3/4' : '', km: status === 'closed' || status === 'review' ? 48210 : null,
-      sig_out: null, sig_ret: null, ai_result: null, checking_name: null, created_by: by, updated_by: by, hue: hues[protocols.length % hues.length] }, extra || {});
+      sig_out: null, sig_ret: null, ai_result: null, accessories: [], acc_note: '', acc_ret: null, checking_name: null, created_by: by, updated_by: by, hue: hues[protocols.length % hues.length] }, extra || {});
     protocols.push(p);
     for (var z = 1; z <= nOut; z++) photos.push({ id: uid(), protocol_id: p.id, side: 'out', zone: z, kind: 'main' });
     for (var r = 1; r <= nRet; r++) photos.push({ id: uid(), protocol_id: p.id, side: 'ret', zone: r, kind: 'main' });
@@ -29,12 +29,15 @@
   car('CZ', 'out', '9H0 6520', 'PRG-0001241', -6, -1, 24, 0, 1, 120);
   var r1 = car('CZ', 'review', '4SK 2908', 'PRG-0001229', -8, 0, 24, 24, 2, 3);
   car('CZ', 'saved', '1AZ 7731', 'PRG-0001250', 0, 5, 11, 0, 1, 1);
+  car('CZ', 'ready', '3BC 5512', 'PRG-0001252', 0, 3, 24, 0, 2, 0.5, { email: '', accessories: ['child_seat', 'safety_kit', 'vignette'] });
+  car('PL', 'ready', 'WA 55120', 'WAW-000327', 0, 7, 24, 0, 3, 0.7, { email: '', accessories: ['gps', 'chains'] });
   car('CZ', 'closed', '7T2 4410', 'PRG-0001198', -12, -5, 24, 24, 2, 110);
   car('CZ', 'closed', '2BE 0912', 'PRG-0001187', -20, -14, 24, 24, 1, 300);
   car('PL', 'out', 'WX 4821K', 'WAW-000318', -2, 4, 24, 0, 3, 30);
   car('PL', 'saved', 'KR 77310', 'WAW-000325', 1, 6, 6, 0, 3, 2);
   car('PL', 'closed', 'WE 1902M', 'WAW-000301', -15, -9, 24, 24, 3, 200);
   damages.push({ protocol_id: a.id, side: 'out', zone: 3, note: 'Царапина 10 см на крыле' });
+  a.accessories = ['child_seat', 'gps', 'safety_kit']; r1.accessories = ['booster', 'documents'];
   damages.push({ protocol_id: r1.id, side: 'ret', zone: 15, note: 'Скол на заднем бампере' });
   r1.ai_result = { zones: [{ zone: 15, new_damage: true, text: 'Новый скол краски на заднем бампере слева, около 2 см.' }], summary: 'Найдено одно возможное новое повреждение: задний бампер слева.' };
 
@@ -106,7 +109,7 @@
     if (!loggedIn) return json({ error: 'unauthorized' }, 401);
     if (path === '/api/me') return json({ user: me, ai: true, mail: true });
     if (path === '/api/summary') {
-      var b = qs.get('branch') === 'PL' ? 'PL' : 'CZ', c = { saved: 0, out: 0, review: 0, closed: 0 }, today = iso(new Date());
+      var b = qs.get('branch') === 'PL' ? 'PL' : 'CZ', c = { saved: 0, ready: 0, out: 0, review: 0, closed: 0 }, today = iso(new Date());
       var mine = protocols.filter(function (p) { return p.branch === b && p.status !== 'draft'; });
       mine.forEach(function (p) { c[p.status]++; });
       return json({ counts: c, review: mine.filter(function (p) { return p.status === 'review'; }),
@@ -145,9 +148,9 @@
       if (!body.plate && !body.contract) return json({ error: 'need_plate_or_contract' }, 400);
       if (!h) { h = { id: m[1], branch: body.branch === 'PL' ? 'PL' : 'CZ', created_by: me.id, hue: 200 }; protocols.push(h); }
       setDamages(h.id, 'out', body.damages);
-      var n = cnt(h, 'out'), status = n >= 24 ? 'out' : 'saved';
+      var n = cnt(h, 'out'), status = n < 24 ? 'saved' : (body.send || h.status === 'out') ? 'out' : 'ready';
       Object.assign(h, { date_out: body.dateOut || null, date_back: body.dateBack || null, plate: String(body.plate || '').toUpperCase(), contract: String(body.contract || '').toUpperCase(),
-        email: body.email || '', sig_out: body.sig || null, status: status, handed_at: status === 'out' ? (h.handed_at || new Date().toISOString()) : null, updated_by: me.id, updated_at: new Date().toISOString() });
+        email: body.email || '', sig_out: body.sig || null, status: status, accessories: body.accessories || [], acc_note: body.accNote || '', handed_at: status === 'out' ? (h.handed_at || new Date().toISOString()) : null, updated_by: me.id, updated_at: new Date().toISOString() });
       var sent = !!body.send && status === 'out' && !!h.email;
       return json({ status: status, photos: n, sent: sent, mailError: body.send && status !== 'out' ? 'photos_missing' : undefined });
     }
@@ -156,7 +159,7 @@
       var rp = find(m[1]); if (!rp) return json({ error: 'not_found' }, 404);
       setDamages(rp.id, 'ret', body.damages);
       var fin = !!body.finish;
-      Object.assign(rp, { fuel: body.fuel || '', km: body.km ? +body.km : null, sig_ret: body.sig || null, status: fin ? 'closed' : 'review',
+      Object.assign(rp, { fuel: body.fuel || '', km: body.km ? +body.km : null, sig_ret: body.sig || null, acc_ret: body.accRet || [], status: fin ? 'closed' : 'review',
         returned_at: fin ? new Date().toISOString() : rp.returned_at, checking_name: fin ? null : rp.checking_name, updated_by: me.id, updated_at: new Date().toISOString() });
       return json({ status: rp.status, sent: fin && !!rp.email });
     }
