@@ -11,7 +11,7 @@ import { HttpError } from './api';
 
 type Bin = ArrayBuffer | Blob;
 export type Job =
-  | { id?: number; type: 'photo'; protocolId: string; side: 'out' | 'ret'; zone: number; kind: 'main' | 'close'; branch: string; full: Bin; thumb: Bin; tries?: number }
+  | { id?: number; type: 'photo'; protocolId: string; side: 'out' | 'ret'; zone: number; kind: 'main' | 'close' | 'acc'; branch: string; full: Bin; thumb: Bin; tries?: number }
   | { id?: number; type: 'save'; protocolId: string; method: 'PUT'; url: string; body: unknown; what: 'handover' | 'return'; tries?: number };
 
 export type QueueEvent =

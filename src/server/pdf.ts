@@ -15,28 +15,28 @@ const FONT_BOLD = path.join(fontDir, 'DejaVuSans-Bold.ttf');
 const T: Record<Lang, Record<string, string>> = {
   cs: {
     analysis: 'Analýza poškození', anAi: 'zaměstnanec, s pomocí AI', anManual: 'zaměstnanec', accessories: 'Příslušenství', accNone: 'žádné', accBack: 'vráceno', accMissing: 'CHYBÍ', handover: 'Předávací protokol', ret: 'Protokol o vrácení vozidla', branch: 'Pobočka', contract: 'Číslo smlouvy',
-    plate: 'SPZ', dateOut: 'Datum výdeje', dateBack: 'Datum vrácení', email: 'E-mail klienta', fuel: 'Palivo',
+    plate: 'SPZ', dateOut: 'Datum výdeje', dateBack: 'Datum vrácení', email: 'E-mail klienta', fuel: 'Palivo', accPhotoBelow: 'viz foto níže',
     km: 'Stav km', created: 'Vytvořil', returnedBy: 'Vrácení převzal', signature: 'Podpis klienta', photos: 'Fotografie',
     atHandover: 'Při výdeji', atReturn: 'Při vrácení', damage: 'Poškození', noPhoto: 'bez fotografie', closeUp: 'Detail',
     generated: 'Vytvořeno', ai: 'Kontrola AI', noSig: 'bez podpisu', page: 'Strana',
   },
   pl: {
     analysis: 'Analiza uszkodzeń', anAi: 'pracownik, z pomocą AI', anManual: 'pracownik', accessories: 'Akcesoria', accNone: 'brak', accBack: 'zwrócono', accMissing: 'BRAK', handover: 'Protokół wydania pojazdu', ret: 'Protokół zwrotu pojazdu', branch: 'Oddział', contract: 'Numer umowy',
-    plate: 'Nr rejestracyjny', dateOut: 'Data wydania', dateBack: 'Data zwrotu', email: 'E-mail klienta', fuel: 'Paliwo',
+    plate: 'Nr rejestracyjny', dateOut: 'Data wydania', dateBack: 'Data zwrotu', email: 'E-mail klienta', fuel: 'Paliwo', accPhotoBelow: 'zob. zdjęcie poniżej',
     km: 'Przebieg', created: 'Wydał', returnedBy: 'Zwrot przyjął', signature: 'Podpis klienta', photos: 'Zdjęcia',
     atHandover: 'Przy wydaniu', atReturn: 'Przy zwrocie', damage: 'Uszkodzenie', noPhoto: 'brak zdjęcia', closeUp: 'Zbliżenie',
     generated: 'Utworzono', ai: 'Kontrola AI', noSig: 'brak podpisu', page: 'Strona',
   },
   en: {
     analysis: 'Damage analysis', anAi: 'employee, with AI help', anManual: 'employee', accessories: 'Accessories', accNone: 'none', accBack: 'returned', accMissing: 'MISSING', handover: 'Vehicle handover protocol', ret: 'Vehicle return protocol', branch: 'Branch', contract: 'Contract no.',
-    plate: 'Plate', dateOut: 'Handover date', dateBack: 'Return date', email: 'Customer e-mail', fuel: 'Fuel',
+    plate: 'Plate', dateOut: 'Handover date', dateBack: 'Return date', email: 'Customer e-mail', fuel: 'Fuel', accPhotoBelow: 'see photo below',
     km: 'Mileage', created: 'Handed over by', returnedBy: 'Return taken by', signature: 'Customer signature', photos: 'Photos',
     atHandover: 'At handover', atReturn: 'At return', damage: 'Damage', noPhoto: 'no photo', closeUp: 'Close-up',
     generated: 'Generated', ai: 'AI check', noSig: 'not signed', page: 'Page',
   },
   ru: {
     analysis: 'Анализ повреждений', anAi: 'сотрудник, с помощью AI', anManual: 'сотрудник', accessories: 'Аксессуары', accNone: 'нет', accBack: 'вернули', accMissing: 'НЕ ВЕРНУЛИ', handover: 'Протокол выдачи автомобиля', ret: 'Протокол возврата автомобиля', branch: 'Филиал', contract: 'Номер договора',
-    plate: 'Номер машины', dateOut: 'Дата выдачи', dateBack: 'Дата возврата', email: 'E-mail клиента', fuel: 'Топливо',
+    plate: 'Номер машины', dateOut: 'Дата выдачи', dateBack: 'Дата возврата', email: 'E-mail клиента', fuel: 'Топливо', accPhotoBelow: 'см. фото ниже',
     km: 'Пробег', created: 'Выдал', returnedBy: 'Возврат принял', signature: 'Подпись клиента', photos: 'Фото',
     atHandover: 'При выдаче', atReturn: 'При возврате', damage: 'Повреждение', noPhoto: 'нет фото', closeUp: 'Крупный план',
     generated: 'Создано', ai: 'Проверка AI', noSig: 'без подписи', page: 'Стр.',
@@ -47,7 +47,7 @@ export function pdfLangForBranch(branch: string): Lang {
   return branch === 'PL' ? 'pl' : 'cs';
 }
 
-interface PhotoRow { side: 'out' | 'ret'; zone: number; kind: 'main' | 'close'; key_full: string }
+interface PhotoRow { side: 'out' | 'ret'; zone: number; kind: 'main' | 'close' | 'acc'; key_full: string }
 interface DmgRow { side: 'out' | 'ret'; zone: number; note: string }
 
 async function loadImg(key: string | undefined): Promise<Buffer | null> {
@@ -114,10 +114,10 @@ export async function buildPdf(protocolId: string, kind: 'out' | 'ret', lang: La
   }
   const acc: string[] = Array.isArray(p.accessories) ? p.accessories : [];
   const back: string[] | null = Array.isArray(p.acc_ret) ? p.acc_ret : null;
-  const accText = acc.length
-    ? acc.map((k) => kind === 'ret' && back ? `${accName(k, lang)} (${back.includes(k) ? t.accBack : t.accMissing})` : accName(k, lang)).join(', ')
-    : t.accNone;
-  rows.push([t.accessories, accText + (p.acc_note ? ` · ${p.acc_note}` : '')]);
+  const accList = acc.map((k) => kind === 'ret' && back ? `${accName(k, lang)} (${back.includes(k) ? t.accBack : t.accMissing})` : accName(k, lang)).join(', ');
+  const accHasPhoto = photos.some((x) => x.kind === 'acc' && (kind === 'ret' || x.side === 'out'));
+  const accText = [accList, p.acc_note, accHasPhoto ? t.accPhotoBelow : ''].filter(Boolean).join(' · ') || t.accNone;
+  rows.push([t.accessories, accText]);
   for (const [k, v] of rows) {
     const y = doc.y;
     doc.font('r').fontSize(10).fillColor('#555').text(k, 36, y, { width: 150 });
@@ -240,6 +240,27 @@ export async function buildPdf(protocolId: string, kind: 'out' | 'ret', lang: La
       }
     }
     doc.moveDown(0.6);
+  }
+
+  // Accessories photo: handover only, or handover vs return side by side
+  {
+    const sides: ('out' | 'ret')[] = kind === 'out' ? ['out'] : ['out', 'ret'];
+    const imgs = await Promise.all(sides.map((s) => loadImg(photo(s, 1, 'acc'))));
+    if (imgs.some(Boolean)) {
+      const imgW = (W - 10) / 2, imgH = imgW * 0.75;
+      if (doc.y + 30 + imgH > doc.page.height - 40) doc.addPage();
+      const top = doc.y;
+      doc.font('b').fontSize(11).fillColor('#000').text(t.accessories, 36, top);
+      const iy = top + 16;
+      for (let i = 0; i < sides.length; i++) {
+        const x = 36 + i * (imgW + 10);
+        if (kind === 'ret') doc.font('r').fontSize(8).fillColor('#666').text(sides[i] === 'out' ? t.atHandover : t.atReturn, x, iy - 1);
+        const y0 = iy + 10, img = imgs[i];
+        if (img) { try { doc.image(img, x, y0, { fit: [imgW, imgH], align: 'center', valign: 'center' }); } catch { doc.rect(x, y0, imgW, imgH).strokeColor('#ccc').stroke(); } }
+        else { doc.rect(x, y0, imgW, imgH).strokeColor('#ccc').stroke(); doc.font('r').fontSize(9).fillColor('#999').text(t.noPhoto, x, y0 + imgH / 2 - 5, { width: imgW, align: 'center' }); }
+      }
+      doc.y = iy + imgH + 20; doc.x = 36;
+    }
   }
 
   // Page numbers

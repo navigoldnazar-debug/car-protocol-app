@@ -29,15 +29,19 @@
   car('CZ', 'out', '9H0 6520', 'PRG-0001241', -6, -1, 24, 0, 1, 120);
   var r1 = car('CZ', 'review', '4SK 2908', 'PRG-0001229', -8, 0, 24, 24, 2, 3);
   car('CZ', 'saved', '1AZ 7731', 'PRG-0001250', 0, 5, 11, 0, 1, 1);
-  car('CZ', 'ready', '3BC 5512', 'PRG-0001252', 0, 3, 24, 0, 2, 0.5, { email: '', accessories: ['child_seat', 'safety_kit', 'vignette'] });
-  car('PL', 'ready', 'WA 55120', 'WAW-000327', 0, 7, 24, 0, 3, 0.7, { email: '', accessories: ['gps', 'chains'] });
+  car('CZ', 'ready', '3BC 5512', 'PRG-0001252', 0, 3, 24, 0, 2, 0.5, { email: '', acc_note: 'Детское кресло, аптечка, жилет' });
+  car('PL', 'ready', 'WA 55120', 'WAW-000327', 0, 7, 24, 0, 3, 0.7, { email: '' });
   car('CZ', 'closed', '7T2 4410', 'PRG-0001198', -12, -5, 24, 24, 2, 110);
   car('CZ', 'closed', '2BE 0912', 'PRG-0001187', -20, -14, 24, 24, 1, 300);
   car('PL', 'out', 'WX 4821K', 'WAW-000318', -2, 4, 24, 0, 3, 30);
   car('PL', 'saved', 'KR 77310', 'WAW-000325', 1, 6, 6, 0, 3, 2);
   car('PL', 'closed', 'WE 1902M', 'WAW-000301', -15, -9, 24, 24, 3, 200);
   damages.push({ protocol_id: a.id, side: 'out', zone: 3, note: 'Царапина 10 см на крыле' });
-  a.accessories = ['child_seat', 'gps', 'safety_kit']; r1.accessories = ['booster', 'documents'];
+  protocols.forEach(function (pp) {
+    if (['ready', 'out', 'review', 'closed'].indexOf(pp.status) >= 0 && pp.hue % 2 === 0 || pp === a || pp === r1 || pp.status === 'ready') photos.push({ id: uid(), protocol_id: pp.id, side: 'out', zone: 1, kind: 'acc' });
+    if ((pp.status === 'closed' || pp === r1) && photos.some(function (x) { return x.protocol_id === pp.id && x.kind === 'acc'; })) photos.push({ id: uid(), protocol_id: pp.id, side: 'ret', zone: 1, kind: 'acc' });
+  });
+  a.acc_note = 'Детское кресло, навигация'; r1.acc_note = 'Бустер';
   damages.push({ protocol_id: r1.id, side: 'ret', zone: 15, note: 'Скол на заднем бампере' });
   r1.ai_result = null; var unusedAi = { zones: [{ zone: 15, new_damage: true, text: 'Новый скол краски на заднем бампере слева, около 2 см.' }], summary: 'Найдено одно возможное новое повреждение: задний бампер слева.' };
 
@@ -49,6 +53,17 @@
     var g = c.getContext('2d'), H = c.height, W = w, s = w / 640;
     var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#9fb3c2'); bg.addColorStop(0.55, '#d9dfe3'); bg.addColorStop(0.56, '#6d7277'); bg.addColorStop(1, '#4a4e52');
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    if (ph.kind === 'acc') {
+      g.fillStyle = '#5b5f63'; g.fillRect(0, 0, W, H);
+      var items = [['#2f6fb0', 40, 70, 200, 230, 'Child seat'], ['#c0392b', 280, 170, 150, 130, 'First aid'], ['#e6b800', 460, 150, 140, 150, 'Vest'], ['#26292c', 300, 60, 120, 80, 'Key']];
+      g.save(); g.scale(s, s);
+      items.forEach(function (it) { g.fillStyle = it[0]; g.fillRect(it[1], it[2], it[3], it[4]); g.fillStyle = '#fff'; g.font = 'bold 20px -apple-system,Segoe UI,sans-serif'; g.fillText(it[5], it[1] + 10, it[2] + 30); });
+      g.restore();
+      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H - 34 * s, W, 34 * s);
+      g.fillStyle = '#fff'; g.font = 'bold ' + Math.round(18 * s) + 'px -apple-system,Segoe UI,sans-serif';
+      g.fillText((p.plate || '') + '  ·  ACC', 12 * s, H - 11 * s);
+      return c.toDataURL('image/jpeg', 0.8);
+    }
     var tilt = (ph.zone * 37) % 80 - 40;
     g.save(); g.translate(W / 2 + tilt * s, H * 0.6); g.scale(s, s);
     g.fillStyle = 'hsl(' + p.hue + ',55%,' + (ph.side === 'ret' ? 40 : 45) + '%)';
@@ -133,7 +148,7 @@
         damages: damages.filter(function (d) { return d.protocol_id === p.id; }) });
     }
     if ((m = path.match(/^\/api\/protocols\/([^/]+)\/photos$/))) {
-      var side = body.get('side') === 'ret' ? 'ret' : 'out', kind = body.get('kind') === 'close' ? 'close' : 'main', zone = +body.get('zone');
+      var side = body.get('side') === 'ret' ? 'ret' : 'out', kind = body.get('kind') === 'close' ? 'close' : body.get('kind') === 'acc' ? 'acc' : 'main', zone = +body.get('zone');
       var pp = find(m[1]);
       if (!pp && side === 'out') { pp = { id: m[1], branch: body.get('branch') === 'PL' ? 'PL' : 'CZ', status: 'draft', plate: '', contract: '', email: '', created_by: me.id, updated_by: me.id, updated_at: new Date().toISOString(), hue: 200 }; protocols.push(pp); }
       if (!pp) return json({ error: 'not_found' }, 404);

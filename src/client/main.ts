@@ -5,7 +5,7 @@ import { SigPad } from './sig';
 import { enqueue, onQueue, pending, kick, uploadingNow, isOffline, type Job } from './queue';
 import { t, lang, setLang, LANG_LABELS } from './i18n';
 import { ZONES, ZONE_COUNT, LANGS, type Lang } from '../shared/zones';
-import { ACCESSORIES, accName } from '../shared/accessories';
+import { accName } from '../shared/accessories';
 
 // ---------------------------------------------------------------- helpers
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
@@ -424,7 +424,7 @@ const shotSrc = (s?: Shot, size: 'thumb' | 'full' = 'thumb') => (s?.local ? s.lo
 const isPending = (protocolId: string, side: string, zone: number, kind: string) =>
   pending(protocolId).some((j) => j.type === 'photo' && j.side === side && j.zone === zone && j.kind === kind);
 
-async function takePhoto(file: File, protocolId: string, side: 'out' | 'ret', zone: number, kind: 'main' | 'close', shots: Shots, branch: string) {
+async function takePhoto(file: File, protocolId: string, side: 'out' | 'ret', zone: number, kind: 'main' | 'close' | 'acc', shots: Shots, branch: string) {
   try {
     const { full, thumb } = await compress(file);
     const k = key(side, zone, kind);
@@ -493,7 +493,7 @@ async function screenHandover(id: string | null) {
       <label for="f_fuel">6. ${esc(t('fuel'))}</label>${fuelSelect('f_fuel', p.fuel_out)}
     </div>
     <h3>${esc(t('accessories'))}</h3>
-    <div class="card"><div class="accgrid" id="h_acc">${ACCESSORIES.map((a) => `<button type="button" class="acc ${(p.accessories || []).includes(a.key) ? 'on' : ''}" data-acc="${a.key}">${esc(a[lang()])}</button>`).join('')}</div>
+    <div class="card"><div class="accph" id="h_accph"></div>
       <input id="f_accnote" value="${esc(p.acc_note || '')}" placeholder="${esc(t('acc_note_ph'))}" style="margin-top:12px" autocomplete="off"></div>
     <h3>${esc(t('photos'))}</h3>
     <div class="progress" id="h_prog"></div><div class="bar"><i id="h_bar"></i></div>
@@ -518,10 +518,21 @@ async function screenHandover(id: string | null) {
     p.plate = $<HTMLInputElement>('#f_plate').value.trim(); p.contract = $<HTMLInputElement>('#f_contract').value.trim();
     p.email = $<HTMLInputElement>('#f_email').value.trim();
     p.sig_out = sig.data();
-    p.accessories = [...document.querySelectorAll<HTMLElement>('#h_acc .acc.on')].map((b) => b.dataset.acc!);
     p.acc_note = $<HTMLInputElement>('#f_accnote').value.trim();
   }
-  document.querySelectorAll<HTMLElement>('#h_acc .acc').forEach((b) => (b.onclick = () => b.classList.toggle('on')));
+  function renderAccPh() {
+    const a = shots[key('out', 1, 'acc')];
+    const pend = isPending(pid, 'out', 1, 'acc');
+    $('#h_accph').innerHTML = `<div class="pair one"><div class="ph" id="h_accshoot" style="${a ? `background-image:url(${shotSrc(a)})` : ''}">${a ? `${pend ? '<span class="pend" style="position:absolute;top:6px;left:8px">⏳</span>' : ''}<span class="zoom" data-big="${esc(shotSrc(a, 'full'))}">🔍</span>` : `📷 ${esc(t('acc_photo'))}`}</div></div>
+      <div class="meta" style="margin-top:8px">${esc(a ? t('acc_photo_retake') : t('acc_photo_hint'))}</div>`;
+  }
+  renderAccPh();
+  $('#h_accph').addEventListener('click', (e) => {
+    const el = e.target as HTMLElement;
+    const big = el.closest('[data-big]') as HTMLElement | null;
+    if (big) return showBig(big.dataset.big!);
+    if (el.closest('#h_accshoot')) openCamera(async (f) => { await takePhoto(f, pid, 'out', 1, 'acc', shots, p.branch); renderAccPh(); });
+  });
   const has = (z: number) => !!(shots[key('out', z, 'main')]);
   const nextMissing = () => { for (let z = 1; z <= ZONE_COUNT; z++) if (!has(z)) return z; return 0; };
 
@@ -589,7 +600,7 @@ async function screenHandover(id: string | null) {
     const el = e.target as HTMLInputElement;
     if (el.dataset.note) damages[Number(el.dataset.note)] = el.value;
   });
-  const off = onQueue((ev) => { if (ev.type === 'change') renderRowsKeepFocus(); });
+  const off = onQueue((ev) => { if (ev.type === 'change') { renderRowsKeepFocus(); renderAccPh(); } });
   function renderRowsKeepFocus() {
     const a = document.activeElement as HTMLInputElement | null;
     if (a?.dataset?.note) return; // do not disturb typing
@@ -680,8 +691,9 @@ async function screenReturn(id: string) {
       <div><label style="margin-top:0" for="r_fuel">${esc(t('fuel'))}</label>${fuelSelect('r_fuel', p.fuel, closed)}${p.fuel_out ? `<div class="meta" style="margin-top:6px">${esc(t('fuel_at_out'))}: <b>${esc(p.fuel_out)}</b></div>` : ''}</div>
       <div><label style="margin-top:0" for="r_km">${esc(t('km'))}</label><input id="r_km" type="number" inputmode="numeric" value="${p.km ?? ''}" placeholder="48210" ${closed ? 'disabled' : ''}></div>
     </div></div>
-    ${(p.accessories || []).length ? `<h3>${esc(t('acc_check'))}</h3><div class="card"><div class="accgrid" id="r_acc">${(p.accessories as string[]).map((k) => `<button type="button" class="acc ${!p.acc_ret || p.acc_ret.includes(k) ? 'on' : ''}" data-acc="${esc(k)}" ${closed ? 'disabled' : ''}>${esc(accName(k, lang()))}</button>`).join('')}</div>
-      <div class="meta" style="margin-top:8px">${esc(t('acc_check_hint'))}${p.acc_note ? ` · ${esc(p.acc_note)}` : ''}</div></div>` : ''}
+    ${shots[key('out', 1, 'acc')] || shots[key('ret', 1, 'acc')] || p.acc_note || (p.accessories || []).length ? `<h3>${esc(t('acc_check'))}</h3><div class="card"><div id="r_accph"></div>
+      ${(p.accessories || []).length ? `<div class="meta" style="margin-top:8px">${(p.accessories as string[]).map((k) => esc(accName(k, lang()))).join(', ')}</div>` : ''}
+      ${p.acc_note ? `<div class="meta" style="margin-top:8px">${esc(p.acc_note)}</div>` : ''}</div>` : ''}
     <div id="r_aisum"></div>
     <div class="progress" id="r_prog"></div><div class="bar"><i id="r_bar"></i></div>
     <div class="colhead"><div>${esc(t('col_out'))}</div><div>${esc(t('col_ret'))}</div></div>
@@ -699,7 +711,21 @@ async function screenReturn(id: string) {
   </div></div>`}`;
   bindHeader(() => route());
   const sig = new SigPad($('#r_sig') as HTMLCanvasElement, p.sig_ret);
-  if (!closed) document.querySelectorAll<HTMLElement>('#r_acc .acc').forEach((b) => (b.onclick = () => b.classList.toggle('on')));
+  function renderAccPh() {
+    const box = document.getElementById('r_accph'); if (!box) return;
+    const a = shots[key('out', 1, 'acc')], b = shots[key('ret', 1, 'acc')];
+    const pend = isPending(id, 'ret', 1, 'acc');
+    box.innerHTML = `<div class="pair"><div class="ph" ${a ? `data-big="${esc(shotSrc(a, 'full'))}" style="background-image:url(${shotSrc(a)})"` : ''}>${a ? '' : esc(t('no_photo'))}</div>
+      <div class="ph" ${closed ? (b ? `data-big="${esc(shotSrc(b, 'full'))}"` : '') : 'id="r_accshoot"'} style="${b ? `background-image:url(${shotSrc(b)})` : ''}">${b ? `${pend ? '<span class="pend" style="position:absolute;top:4px;left:6px">⏳</span>' : ''}${closed ? '' : `<span class="zoom" data-big="${esc(shotSrc(b, 'full'))}">🔍</span>`}` : closed ? esc(t('no_photo')) : `📷 ${esc(t('shoot'))}`}</div></div>
+      ${closed ? '' : `<div class="meta" style="margin-top:8px">${esc(t('acc_check_hint'))}</div>`}`;
+  }
+  renderAccPh();
+  document.getElementById('r_accph')?.addEventListener('click', (e) => {
+    const el = e.target as HTMLElement;
+    const big = el.closest('[data-big]') as HTMLElement | null;
+    if (big) return showBig(big.dataset.big!);
+    if (!closed && el.closest('#r_accshoot')) openCamera(async (f) => { await takePhoto(f, id, 'ret', 1, 'acc', shots, p.branch); renderAccPh(); });
+  });
   if (!closed) $('#r_sigclr').onclick = () => sig.clear();
 
   const has = (z: number) => !!shots[key('ret', z, 'main')];
@@ -771,7 +797,7 @@ async function screenReturn(id: string) {
     const el = e.target as HTMLInputElement;
     if (el.dataset.note) dmgRet[Number(el.dataset.note)] = el.value;
   });
-  const off = onQueue((ev) => { if (ev.type === 'change' && !(document.activeElement as HTMLElement)?.dataset?.note) renderRows(); });
+  const off = onQueue((ev) => { if (ev.type === 'change' && !(document.activeElement as HTMLElement)?.dataset?.note) { renderRows(); renderAccPh(); } });
   cleanup = () => off();
 
   const saved = () => p.status === 'review';
@@ -826,7 +852,7 @@ async function screenReturn(id: string) {
       fuel, km: $<HTMLInputElement>('#r_km').value.trim(), sig: sig.data(),
       damages: Object.entries(dmgRet).map(([zone, note]) => ({ zone: Number(zone), note })), finish,
       plate: p.plate, contract: p.contract, branch: p.branch,
-      accRet: [...document.querySelectorAll<HTMLElement>('#r_acc .acc.on')].map((b) => b.dataset.acc!),
+      accRet: p.acc_ret ?? p.accessories ?? [],
     };
     if (finish && !checked()) { toast(saved() ? t('finish_locked') : t('an_need_save'), 5000); document.getElementById('r_an')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     // after «Сохранить» stay here and open the analysis step as soon as the server has the return

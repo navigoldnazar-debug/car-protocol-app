@@ -204,7 +204,7 @@ export async function routes(app: FastifyInstance) {
       else fields[part.fieldname] = String(part.value);
     }
     const side = fields.side === 'ret' ? 'ret' : 'out';
-    const kind = fields.kind === 'close' ? 'close' : 'main';
+    const kind = fields.kind === 'close' ? 'close' : fields.kind === 'acc' ? 'acc' : 'main';
     const zone = Number(fields.zone);
     if (!Number.isInteger(zone) || zone < 1 || zone > ZONE_COUNT || !files.full || !files.thumb) return reply.code(400).send({ error: 'invalid' });
     const isJpeg = (b: Buffer) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8;
