@@ -1,3 +1,4 @@
+import { FUEL_LEVELS } from '../shared/fuel';
 import { get, post, put, del, uuid, HttpError } from './api';
 import { compress } from './image';
 import { SigPad } from './sig';
@@ -489,6 +490,7 @@ async function screenHandover(id: string | null) {
       <label for="f_plate">3. ${esc(t('plate'))}</label><input id="f_plate" value="${esc(p.plate)}" placeholder="5AB 1234" autocapitalize="characters" autocomplete="off">
       <label for="f_contract">4. ${esc(t('contract'))}</label><input id="f_contract" value="${esc(p.contract)}" placeholder="PRG-0001234" autocapitalize="characters" autocomplete="off">
       <label for="f_email">5. ${esc(t('email'))}</label><input type="email" id="f_email" value="${esc(p.email)}" placeholder="client@example.com" autocapitalize="none" autocomplete="off" inputmode="email">
+      <label for="f_fuel">6. ${esc(t('fuel'))}</label>${fuelSelect('f_fuel', p.fuel_out)}
     </div>
     <h3>${esc(t('accessories'))}</h3>
     <div class="card"><div class="accgrid" id="h_acc">${ACCESSORIES.map((a) => `<button type="button" class="acc ${(p.accessories || []).includes(a.key) ? 'on' : ''}" data-acc="${a.key}">${esc(a[lang()])}</button>`).join('')}</div>
@@ -511,6 +513,7 @@ async function screenHandover(id: string | null) {
   $('#h_sigclr').onclick = () => sig.clear();
 
   function readForm() {
+    p.fuel_out = $<HTMLSelectElement>('#f_fuel').value;
     p.date_out = $<HTMLInputElement>('#f_out').value; p.date_back = $<HTMLInputElement>('#f_back').value;
     p.plate = $<HTMLInputElement>('#f_plate').value.trim(); p.contract = $<HTMLInputElement>('#f_contract').value.trim();
     p.email = $<HTMLInputElement>('#f_email').value.trim();
@@ -599,6 +602,7 @@ async function screenHandover(id: string | null) {
     if (!p.plate && !p.contract) { toast(t('need_plate_or_contract')); $('#f_plate').focus(); return; }
     if (p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) { toast(t('err_bad_email')); $('#f_email').focus(); return; }
     if (send && !p.email) { toast(t('need_email')); $('#f_email').focus(); return; }
+    if (!p.fuel_out) { toast(t('need_fuel')); $('#f_fuel').focus(); return; }
     const miss = nextMissing();
     if (miss) {
       const left = ZONE_COUNT - Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).filter(has).length;
@@ -609,7 +613,7 @@ async function screenHandover(id: string | null) {
     const body = {
       branch: p.branch || S.branch, dateOut: p.date_out, dateBack: p.date_back, plate: p.plate, contract: p.contract, email: p.email,
       sig: sig.data(), damages: Object.entries(damages).map(([zone, note]) => ({ zone: Number(zone), note })), send,
-      accessories: p.accessories, accNote: p.acc_note,
+      accessories: p.accessories, accNote: p.acc_note, fuel: p.fuel_out,
     };
     await enqueue({ type: 'save', protocolId: pid, method: 'PUT', url: `/api/protocols/${pid}/handover`, body, what: 'handover' });
     drafts.delete(pid);
@@ -673,7 +677,7 @@ async function screenReturn(id: string) {
     ${closed ? '' : '<div class="steps" id="r_steps"></div>'}
     ${closed ? `<div class="infobox">${esc(t('st_closed'))} · ${esc(fmtTs(p.returned_at))} · <a href="${pdfUrl(p, 'ret')}" target="_blank" rel="noopener">PDF</a></div>` : ''}
     <div class="card"><div class="row">
-      <div><label style="margin-top:0" for="r_fuel">${esc(t('fuel'))}</label><input id="r_fuel" value="${esc(p.fuel || '')}" placeholder="3/4" ${closed ? 'disabled' : ''}></div>
+      <div><label style="margin-top:0" for="r_fuel">${esc(t('fuel'))}</label>${fuelSelect('r_fuel', p.fuel, closed)}${p.fuel_out ? `<div class="meta" style="margin-top:6px">${esc(t('fuel_at_out'))}: <b>${esc(p.fuel_out)}</b></div>` : ''}</div>
       <div><label style="margin-top:0" for="r_km">${esc(t('km'))}</label><input id="r_km" type="number" inputmode="numeric" value="${p.km ?? ''}" placeholder="48210" ${closed ? 'disabled' : ''}></div>
     </div></div>
     ${(p.accessories || []).length ? `<h3>${esc(t('acc_check'))}</h3><div class="card"><div class="accgrid" id="r_acc">${(p.accessories as string[]).map((k) => `<button type="button" class="acc ${!p.acc_ret || p.acc_ret.includes(k) ? 'on' : ''}" data-acc="${esc(k)}" ${closed ? 'disabled' : ''}>${esc(accName(k, lang()))}</button>`).join('')}</div>
@@ -816,8 +820,10 @@ async function screenReturn(id: string) {
       document.getElementById(`rz${nextMissing()}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
+    const fuel = $<HTMLSelectElement>('#r_fuel').value;
+    if (!fuel) { toast(t('need_fuel')); $('#r_fuel').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#r_fuel').focus(); return; }
     const body = {
-      fuel: $<HTMLInputElement>('#r_fuel').value.trim(), km: $<HTMLInputElement>('#r_km').value.trim(), sig: sig.data(),
+      fuel, km: $<HTMLInputElement>('#r_km').value.trim(), sig: sig.data(),
       damages: Object.entries(dmgRet).map(([zone, note]) => ({ zone: Number(zone), note })), finish,
       plate: p.plate, contract: p.contract, branch: p.branch,
       accRet: [...document.querySelectorAll<HTMLElement>('#r_acc .acc.on')].map((b) => b.dataset.acc!),
@@ -982,3 +988,7 @@ async function admHealth(box: HTMLElement) {
 document.documentElement.lang = lang();
 void route();
 kick();
+
+function fuelSelect(id: string, val: string | null | undefined, disabled = false): string {
+  return `<select class="big" id="${id}" ${disabled ? 'disabled' : ''}><option value="">${esc(t('fuel_pick'))}</option>${FUEL_LEVELS.map((f) => `<option value="${f}" ${val === f ? 'selected' : ''}>${f}</option>`).join('')}</select>`;
+}

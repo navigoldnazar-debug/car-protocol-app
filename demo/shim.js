@@ -18,7 +18,7 @@
   function car(branch, status, plate, contract, out, back, nOut, nRet, by, hrs, extra) {
     var p = Object.assign({ id: uid(), branch: branch, status: status, plate: plate, contract: contract, email: 'client@example.com',
       date_out: day(out), date_back: day(back), updated_at: ago(hrs), handed_at: status !== 'saved' ? ago(hrs + 2) : null,
-      returned_at: status === 'closed' ? ago(hrs) : null, fuel: status === 'closed' || status === 'review' ? '3/4' : '', km: status === 'closed' || status === 'review' ? 48210 : null,
+      returned_at: status === 'closed' ? ago(hrs) : null, fuel: status === 'closed' || status === 'review' ? '3/4' : '', fuel_out: status === 'draft' || status === 'saved' ? '' : '100%', km: status === 'closed' || status === 'review' ? 48210 : null,
       sig_out: null, sig_ret: null, ai_result: null, accessories: [], acc_note: '', acc_ret: null, checked_at: null, check_kind: null, checked_name: null, checking_name: null, created_by: by, updated_by: by, hue: hues[protocols.length % hues.length] }, extra || {});
     protocols.push(p);
     for (var z = 1; z <= nOut; z++) photos.push({ id: uid(), protocol_id: p.id, side: 'out', zone: z, kind: 'main' });
@@ -152,7 +152,7 @@
       setDamages(h.id, 'out', body.damages);
       var n = cnt(h, 'out'), status = (body.send || h.status === 'out') ? 'out' : 'ready';
       Object.assign(h, { date_out: body.dateOut || null, date_back: body.dateBack || null, plate: String(body.plate || '').toUpperCase(), contract: String(body.contract || '').toUpperCase(),
-        email: body.email || '', sig_out: body.sig || null, status: status, accessories: body.accessories || [], acc_note: body.accNote || '', handed_at: status === 'out' ? (h.handed_at || new Date().toISOString()) : null, updated_by: me.id, updated_at: new Date().toISOString() });
+        email: body.email || '', sig_out: body.sig || null, status: status, accessories: body.accessories || [], acc_note: body.accNote || '', fuel_out: body.fuel || '', handed_at: status === 'out' ? (h.handed_at || new Date().toISOString()) : null, updated_by: me.id, updated_at: new Date().toISOString() });
       var sent = !!body.send && status === 'out' && !!h.email;
       return json({ status: status, photos: n, sent: sent, mailError: body.send && status !== 'out' ? 'photos_missing' : undefined });
     }

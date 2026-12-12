@@ -107,8 +107,9 @@ export async function buildPdf(protocolId: string, kind: 'out' | 'ret', lang: La
     [t.email, p.email || '—'],
     [t.created, p.created_name || '—'],
   ];
+  if (kind === 'out') rows.push([t.fuel, p.fuel_out || '—']);
   if (kind === 'ret') {
-    rows.push([t.fuel, p.fuel || '—'], [t.km, p.km != null ? String(p.km) : '—'], [t.returnedBy, p.updated_name || '—']);
+    rows.push([t.fuel, `${t.atHandover}: ${p.fuel_out || '—'} · ${t.atReturn}: ${p.fuel || '—'}`], [t.km, p.km != null ? String(p.km) : '—'], [t.returnedBy, p.updated_name || '—']);
     if (p.checked_at) rows.push([t.analysis, `${p.check_kind === 'ai' ? t.anAi : t.anManual} · ${p.checked_name || ''} · ${fmtTs(new Date(p.checked_at))}`]);
   }
   const acc: string[] = Array.isArray(p.accessories) ? p.accessories : [];

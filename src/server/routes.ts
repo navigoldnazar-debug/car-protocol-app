@@ -1,3 +1,4 @@
+import { fuelOf } from '../shared/fuel.js';
 import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { q, one, tx, logEvent } from './db.js';
@@ -272,10 +273,10 @@ export async function routes(app: FastifyInstance) {
     await q(
       `UPDATE protocols SET date_out = $2, date_back = $3, plate = $4, contract = $5, email = $6, sig_out = $7,
          status = $8, handed_at = CASE WHEN $8 = 'out' THEN COALESCE(handed_at, now()) ELSE NULL END,
-         updated_by = $9, updated_at = now(), accessories = $10, acc_note = $11
+         updated_by = $9, updated_at = now(), accessories = $10, acc_note = $11, fuel_out = $12
        WHERE id = $1`,
       [id, dateOrNull(b?.dateOut), dateOrNull(b?.dateBack), plate, contract, email, sigOf(b?.sig), status, userId,
-        JSON.stringify(accOf(b?.accessories)), str(b?.accNote, 300)]);
+        JSON.stringify(accOf(b?.accessories)), str(b?.accNote, 300), fuelOf(b?.fuel)]);
     await logEvent(id, userId, status === 'out' ? 'handover' : status === 'ready' ? 'prepared' : 'save', { photos: n, send: !!b?.send });
 
     let mail: { sent: boolean; mailError?: string } = { sent: false };
@@ -319,7 +320,7 @@ export async function routes(app: FastifyInstance) {
          returned_at = CASE WHEN $5 = 'closed' THEN now() ELSE returned_at END,
          checking_by = CASE WHEN $5 = 'closed' THEN NULL ELSE checking_by END,
          updated_by = $6, updated_at = now() WHERE id = $1`,
-      [id, str(b?.fuel, 30), km, sigOf(b?.sig), status, userId, JSON.stringify(accOf(b?.accRet))]);
+      [id, fuelOf(b?.fuel), km, sigOf(b?.sig), status, userId, JSON.stringify(accOf(b?.accRet))]);
     await logEvent(id, userId, b?.finish ? 'return_closed' : 'return_saved');
     let mail: { sent: boolean; mailError?: string } = { sent: false };
     if (b?.finish) {
