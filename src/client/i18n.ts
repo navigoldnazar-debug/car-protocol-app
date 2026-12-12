@@ -5,6 +5,8 @@ export const LANG_LABELS: Record<Lang, string> = { cs: 'CS', en: 'EN', pl: 'PL',
 type Dict = Record<string, string>;
 
 const ru: Dict = {
+  err_photos_missing: 'не все 24 фото на сервере',
+  need_all_photos: 'Сначала сделайте все 24 фото — не хватает {n}. Без всех фото протокол не сохраняется.',
   tab_ready: 'Готовы к выдаче', st_ready: 'ГОТОВА К ВЫДАЧЕ', give_to_client: 'Выдать клиенту', ready_info: 'Машина подготовлена: все 24 фото уже есть. Впишите клиента, дайте подписать и нажмите «Сохранить и отправить» — машина будет выдана.', saved_ready: 'подготовлена. Когда приедет клиент: «Выдать клиенту».', accessories: 'Аксессуары', acc_note_ph: 'Другое: напр. 2 детских кресла, ключ от бокса', acc_check: 'Аксессуары — всё вернули?', acc_check_hint: 'Снимите отметку с того, что не вернули',
   branch_locked: 'Вы работаете только в этом филиале', branch_both: 'Оба', err_other_branch: 'Это протокол другого филиала',
   eyebrow: 'Проверка автомобилей', nav_protocols: 'Протоколы', home_title: 'История протоколов', tab_all: 'Все', list_all: 'Все протоколы', hint_new: 'Протокол можно заполнить и сохранить заранее — когда клиент приедет, останется только сфотографировать машину.', return_info: 'Машину привезли из другой страны? Переключите филиал выше — там найдётся её протокол и фото.', awaiting_return: 'Ожидают возврата', late_badge: 'После срока', contract_no: 'Номер договора {n}', stat_review_short: 'Ждут проверки', stat_overdue_short: 'Возвраты после срока', nav_history: 'Завершённые',
@@ -63,6 +65,8 @@ const ru: Dict = {
 };
 
 const cs: Dict = {
+  err_photos_missing: 'na serveru nejsou všechny fotky',
+  need_all_photos: 'Nejdřív pořiďte všech 24 fotek — chybí {n}. Bez všech fotek se protokol neuloží.',
   tab_ready: 'Připraveno k výdeji', st_ready: 'PŘIPRAVENO K VÝDEJI', give_to_client: 'Vydat klientovi', ready_info: 'Auto je připravené: všech 24 fotek je hotovo. Doplňte klienta, nechte podepsat a stiskněte „Uložit a odeslat“ — auto bude vydáno.', saved_ready: 'připraveno. Až klient přijde: „Vydat klientovi“.', accessories: 'Příslušenství', acc_note_ph: 'Jiné: např. 2 dětské sedačky, klíč od boxu', acc_check: 'Příslušenství — vše vráceno?', acc_check_hint: 'Odznačte, co se nevrátilo',
   branch_locked: 'Pracujete jen v této pobočce', branch_both: 'Obě', err_other_branch: 'Protokol jiné pobočky',
   eyebrow: 'Kontrola vozidel', nav_protocols: 'Protokoly', home_title: 'Historie protokolů', tab_all: 'Vše', list_all: 'Všechny protokoly', hint_new: 'Protokol lze vyplnit a uložit předem — když klient přijede, zbývá jen vyfotit auto.', return_info: 'Auto přijelo z jiné země? Přepněte pobočku nahoře — najdete tam jeho protokol a fotky.', awaiting_return: 'Čeká na vrácení', late_badge: 'Po termínu', contract_no: 'Číslo smlouvy {n}', stat_review_short: 'Čeká na kontrolu', stat_overdue_short: 'Vrácení po termínu', nav_history: 'Dokončené',
@@ -121,6 +125,8 @@ const cs: Dict = {
 };
 
 const pl: Dict = {
+  err_photos_missing: 'nie wszystkie zdjęcia są na serwerze',
+  need_all_photos: 'Najpierw zrób wszystkie 24 zdjęcia — brakuje {n}. Bez wszystkich zdjęć protokół się nie zapisze.',
   tab_ready: 'Gotowe do wydania', st_ready: 'GOTOWE DO WYDANIA', give_to_client: 'Wydaj klientowi', ready_info: 'Auto przygotowane: wszystkie 24 zdjęcia są gotowe. Wpisz klienta, daj do podpisu i naciśnij „Zapisz i wyślij” — auto zostanie wydane.', saved_ready: 'przygotowane. Gdy przyjdzie klient: „Wydaj klientowi”.', accessories: 'Akcesoria', acc_note_ph: 'Inne: np. 2 foteliki, kluczyk do boxu', acc_check: 'Akcesoria — wszystko zwrócone?', acc_check_hint: 'Odznacz to, czego nie zwrócono',
   branch_locked: 'Pracujesz tylko w tym oddziale', branch_both: 'Oba', err_other_branch: 'To protokół innego oddziału',
   eyebrow: 'Kontrola pojazdów', nav_protocols: 'Protokoły', home_title: 'Historia protokołów', tab_all: 'Wszystkie', list_all: 'Wszystkie protokoły', hint_new: 'Protokół można wypełnić i zapisać wcześniej — gdy klient przyjedzie, zostaną tylko zdjęcia auta.', return_info: 'Auto przyjechało z innego kraju? Przełącz oddział wyżej — tam znajdziesz jego protokół i zdjęcia.', awaiting_return: 'Czeka na zwrot', late_badge: 'Po terminie', contract_no: 'Numer umowy {n}', stat_review_short: 'Czeka na sprawdzenie', stat_overdue_short: 'Zwroty po terminie', nav_history: 'Zakończone',
@@ -179,6 +185,8 @@ const pl: Dict = {
 };
 
 const en: Dict = {
+  err_photos_missing: 'not all 24 photos are on the server',
+  need_all_photos: 'Take all 24 photos first — {n} missing. The protocol is not saved without all photos.',
   tab_ready: 'Ready for pickup', st_ready: 'READY FOR PICKUP', give_to_client: 'Hand over to client', ready_info: 'Car is prepared: all 24 photos are done. Enter the client, get the signature and press “Save and send” — the car is handed over.', saved_ready: 'prepared. When the client arrives: “Hand over to client”.', accessories: 'Accessories', acc_note_ph: 'Other: e.g. 2 child seats, roof box key', acc_check: 'Accessories — all returned?', acc_check_hint: 'Untick anything not returned',
   branch_locked: 'You work in this branch only', branch_both: 'Both', err_other_branch: 'This protocol belongs to the other branch',
   eyebrow: 'Vehicle inspection', nav_protocols: 'Protocols', home_title: 'Protocol history', tab_all: 'All', list_all: 'All protocols', hint_new: 'You can fill in and save a protocol in advance — when the client arrives, only the photos are left.', return_info: 'Car came from the other country? Switch the branch above — its protocol and photos are there.', awaiting_return: 'Awaiting return', late_badge: 'Overdue', contract_no: 'Contract no. {n}', stat_review_short: 'Awaiting check', stat_overdue_short: 'Overdue returns', nav_history: 'Completed',

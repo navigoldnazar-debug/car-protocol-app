@@ -146,9 +146,10 @@
     if ((m = path.match(/^\/api\/protocols\/([^/]+)\/handover$/))) {
       var h = find(m[1]);
       if (!body.plate && !body.contract) return json({ error: 'need_plate_or_contract' }, 400);
+      if (!h || cnt(h, 'out') < 24) return json({ error: 'photos_missing' }, 409);
       if (!h) { h = { id: m[1], branch: body.branch === 'PL' ? 'PL' : 'CZ', created_by: me.id, hue: 200 }; protocols.push(h); }
       setDamages(h.id, 'out', body.damages);
-      var n = cnt(h, 'out'), status = n < 24 ? 'saved' : (body.send || h.status === 'out') ? 'out' : 'ready';
+      var n = cnt(h, 'out'), status = (body.send || h.status === 'out') ? 'out' : 'ready';
       Object.assign(h, { date_out: body.dateOut || null, date_back: body.dateBack || null, plate: String(body.plate || '').toUpperCase(), contract: String(body.contract || '').toUpperCase(),
         email: body.email || '', sig_out: body.sig || null, status: status, accessories: body.accessories || [], acc_note: body.accNote || '', handed_at: status === 'out' ? (h.handed_at || new Date().toISOString()) : null, updated_by: me.id, updated_at: new Date().toISOString() });
       var sent = !!body.send && status === 'out' && !!h.email;
@@ -157,6 +158,7 @@
     if ((m = path.match(/^\/api\/protocols\/([^/]+)\/check$/))) { var ck = find(m[1]); if (ck) ck.checking_name = me.name; return json({ ok: true }); }
     if ((m = path.match(/^\/api\/protocols\/([^/]+)\/return$/))) {
       var rp = find(m[1]); if (!rp) return json({ error: 'not_found' }, 404);
+      if (cnt(rp, 'ret') < 24) return json({ error: 'photos_missing' }, 409);
       setDamages(rp.id, 'ret', body.damages);
       var fin = !!body.finish;
       Object.assign(rp, { fuel: body.fuel || '', km: body.km ? +body.km : null, sig_ret: body.sig || null, acc_ret: body.accRet || [], status: fin ? 'closed' : 'review',

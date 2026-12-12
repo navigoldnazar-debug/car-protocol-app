@@ -257,6 +257,8 @@ export async function routes(app: FastifyInstance) {
 
     const existing = await one('SELECT status, handed_at FROM protocols WHERE id = $1', [id]);
     if (existing && ['review', 'closed'].includes(existing.status)) return reply.code(409).send({ error: 'locked' });
+    // Nazar 2026-12-12: nothing is saved until all 24 photos are taken.
+    if ((await countMain(id, 'out')) < ZONE_COUNT) return reply.code(409).send({ error: 'photos_missing' });
     await q(
       `INSERT INTO protocols (id, branch, status, created_by, updated_by) VALUES ($1, $2, 'draft', $3, $3) ON CONFLICT (id) DO NOTHING`,
       [id, branchFor(req, b?.branch), userId]);
@@ -299,6 +301,7 @@ export async function routes(app: FastifyInstance) {
     const p = await one('SELECT status FROM protocols WHERE id = $1', [id]);
     if (!p) return reply.code(404).send({ error: 'not_found' });
     if (!['out', 'review'].includes(p.status)) return reply.code(409).send({ error: 'wrong_status' });
+    if ((await countMain(id, 'ret')) < ZONE_COUNT) return reply.code(409).send({ error: 'photos_missing' });
     const userId = req.user!.id;
     await saveDamages(id, 'ret', damagesOf(b?.damages), userId);
     const kmNum = Number(String(b?.km ?? '').replace(/\s/g, ''));

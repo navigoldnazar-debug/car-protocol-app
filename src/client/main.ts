@@ -397,7 +397,7 @@ async function renderHomeData(append = false) {
       }));
       const total = ['saved', 'ready', 'out', 'review', 'closed'].reduce((a, k) => a + (sum.counts[k] ?? 0), 0);
       const tabs: (typeof S.tab)[] = ['all', 'saved', 'ready', 'out', 'review', 'closed'];
-      $('#tabs').innerHTML = tabs.map((k) => `<button class="${k === S.tab && !qv ? 'on' : ''}" data-tab="${k}">${esc(t(`tab_${k}`))} · ${k === 'all' ? total : sum.counts[k] ?? 0}</button>`).join('');
+      $('#tabs').innerHTML = tabs.filter((k) => k !== 'saved' || (sum.counts.saved ?? 0) > 0 || S.tab === 'saved').map((k) => `<button class="${k === S.tab && !qv ? 'on' : ''}" data-tab="${k}">${esc(t(`tab_${k}`))} · ${k === 'all' ? total : sum.counts[k] ?? 0}</button>`).join('');
       $('#tabs').querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab as any; ($('#q') as HTMLInputElement).value = ''; renderHomeData(); }));
       $('#sect').textContent = `${qv ? t('search_ph').split(':')[0] : S.tab === 'all' ? t('list_all') : t(`tab_${S.tab}`)} · ${branchFlag()} ${branchName()}`;
     }
@@ -598,6 +598,13 @@ async function screenHandover(id: string | null) {
     if (!p.plate && !p.contract) { toast(t('need_plate_or_contract')); $('#f_plate').focus(); return; }
     if (p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) { toast(t('err_bad_email')); $('#f_email').focus(); return; }
     if (send && !p.email) { toast(t('need_email')); $('#f_email').focus(); return; }
+    const miss = nextMissing();
+    if (miss) {
+      const left = ZONE_COUNT - Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).filter(has).length;
+      toast(t('need_all_photos', { n: left }), 5000);
+      document.getElementById(`hz${miss}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     const body = {
       branch: p.branch || S.branch, dateOut: p.date_out, dateBack: p.date_back, plate: p.plate, contract: p.contract, email: p.email,
       sig: sig.data(), damages: Object.entries(damages).map(([zone, note]) => ({ zone: Number(zone), note })), send,
@@ -606,7 +613,7 @@ async function screenHandover(id: string | null) {
     await enqueue({ type: 'save', protocolId: pid, method: 'PUT', url: `/api/protocols/${pid}/handover`, body, what: 'handover' });
     drafts.delete(pid);
     const n = Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).filter(has).length;
-    S.tab = n < ZONE_COUNT ? 'saved' : send || p.status === 'out' ? 'out' : 'ready';
+    S.tab = send || p.status === 'out' ? 'out' : 'ready';
     toast(navigator.onLine ? t('saved_local') : t('saving_offline'));
     go('#/home');
   };
@@ -779,7 +786,11 @@ async function screenReturn(id: string) {
   if (closed) return;
   const save = async (finish: boolean) => {
     const n = Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).filter(has).length;
-    if (finish && n < ZONE_COUNT && !confirm(t('finish_missing', { n: ZONE_COUNT - n }))) return;
+    if (n < ZONE_COUNT) {
+      toast(t('need_all_photos', { n: ZONE_COUNT - n }), 5000);
+      document.getElementById(`rz${nextMissing()}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     const body = {
       fuel: $<HTMLInputElement>('#r_fuel').value.trim(), km: $<HTMLInputElement>('#r_km').value.trim(), sig: sig.data(),
       damages: Object.entries(dmgRet).map(([zone, note]) => ({ zone: Number(zone), note })), finish,
