@@ -124,19 +124,22 @@ export async function buildPdf(protocolId: string, kind: 'out' | 'ret', lang: La
     doc.moveDown(0.15);
   }
 
-  // Signature
+  // Signatures: the return protocol shows both, handover and return, next to each other
   doc.moveDown(0.5);
-  doc.font('r').fontSize(10).fillColor('#555').text(t.signature, 36);
-  const sig = kind === 'out' ? p.sig_out : p.sig_ret;
-  if (sig && typeof sig === 'string' && sig.startsWith('data:image/png;base64,')) {
-    const buf = Buffer.from(sig.split(',')[1], 'base64');
-    const y = doc.y + 2;
-    doc.rect(36, y, 220, 80).strokeColor('#bbb').stroke();
-    try { doc.image(buf, 38, y + 2, { fit: [216, 76] }); } catch { /* bad image */ }
-    doc.y = y + 86;
-  } else {
-    doc.font('r').fontSize(10).fillColor('#000').text(t.noSig, 36);
-  }
+  const sigs: [string, unknown][] = kind === 'out' ? [[t.signature, p.sig_out]] : [[`${t.signature} · ${t.atHandover}`, p.sig_out], [`${t.signature} · ${t.atReturn}`, p.sig_ret]];
+  const sy = doc.y;
+  sigs.forEach(([label, sig], i) => {
+    const x = 36 + i * 250;
+    doc.font('r').fontSize(10).fillColor('#555').text(label, x, sy, { width: 240 });
+    const y = sy + 14;
+    if (sig && typeof sig === 'string' && sig.startsWith('data:image/png;base64,')) {
+      doc.rect(x, y, 220, 80).strokeColor('#bbb').stroke();
+      try { doc.image(Buffer.from(sig.split(',')[1], 'base64'), x + 2, y + 2, { fit: [216, 76] }); } catch { /* bad image */ }
+    } else {
+      doc.font('r').fontSize(10).fillColor('#000').text(t.noSig, x, y + 4);
+    }
+  });
+  doc.x = 36; doc.y = sy + 14 + 86;
   doc.font('r').fontSize(8).fillColor('#777').text(`${t.generated}: ${fmtTs(new Date())}`, 36);
 
   // Photos

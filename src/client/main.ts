@@ -299,13 +299,14 @@ const branchFlag = () => (S.branch === 'PL' ? '🇵🇱' : '🇨🇿');
 
 function itemCard(i: any): string {
   const late = i.status === 'out' && i.date_back && i.date_back < today();
-  const pdfA = (k: 'out' | 'ret', label: string) => `<a class="btn ghost small" href="${pdfUrl(i, k)}" target="_blank" rel="noopener">PDF ${esc(label)}</a>`;
+  const pdfA = (k: 'out' | 'ret', label: string) => `<a class="btn ghost small" href="${pdfUrl(i, k)}" target="_blank" rel="noopener">${esc(label)}</a>`;
   const btn =
     i.status === 'saved' ? `<button class="btn mint" data-go="#/handover/${i.id}">${esc(t('open_add_photos'))}</button>` :
     i.status === 'ready' ? `<button class="btn lime" data-go="#/handover/${i.id}">🔑 ${esc(t('give_to_client'))}</button>` :
     i.status === 'out' ? `<button class="btn mint" data-go="#/return/${i.id}">${esc(t('take_return'))}</button>` :
     i.status === 'review' ? `<button class="btn mint" data-go="#/return/${i.id}">${esc(t('check_protocol'))}</button>` :
-    `<div class="row">${pdfA('out', t('pdf_out'))}${pdfA('ret', t('pdf_ret'))}</div>`;
+    `<button class="btn mint" data-go="#/return/${i.id}">⇆ ${esc(t('compare_photos'))}</button>
+     <div class="row">${pdfA('ret', t('pdf_both'))}</div>`;
   const badge = late ? `<span class="badge bad">${esc(t('late_badge'))}</span>` :
     i.thumb ? `<span class="ithumb" style="background-image:url(${thumbUrl(i.thumb)})"></span>` : '';
   return `<div class="item s-${i.status}">

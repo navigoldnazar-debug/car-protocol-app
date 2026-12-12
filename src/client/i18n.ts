@@ -5,6 +5,7 @@ export const LANG_LABELS: Record<Lang, string> = { cs: 'CS', en: 'EN', pl: 'PL',
 type Dict = Record<string, string>;
 
 const ru: Dict = {
+  compare_photos: 'Сравнить выдачу и возврат', pdf_both: 'PDF: выдача и возврат вместе',
   step_save: 'Сохранить', step_analysis: 'Анализ', step_send: 'Отправить', an_title: 'Анализ повреждений', an_need_save: 'Сначала снимите все 24 фото и нажмите «Сохранить». После этого здесь появится анализ.', an_choose: 'Сравните фото выдачи и возврата и отметьте новые повреждения. Если сомневаетесь, посоветуйтесь с AI. Завершить и отправить клиенту можно только после вашего подтверждения.', an_ai: 'Спросить AI', an_ai_again: 'Спросить AI ещё раз', an_manual: 'Проверил, подтверждаю', an_done: 'Проверено сотрудником', an_done_ai: 'Проверено сотрудником с помощью AI', an_done_manual: 'Проверено сотрудником', an_confirm_manual: 'Вы сравнили все 24 пары фото и отметили новые повреждения?', finish_locked: 'Сначала проверьте фото и нажмите «Проверил, подтверждаю».', saved_now_analyse: 'Сохранено ✓ Теперь проверьте фото и подтвердите.', err_analysis_missing: 'сначала нужен анализ', err_save_first: 'сначала нажмите «Сохранить»',
   err_photos_missing: 'не все 24 фото на сервере',
   need_all_photos: 'Сначала сделайте все 24 фото — не хватает {n}. Без всех фото протокол не сохраняется.',
@@ -66,6 +67,7 @@ const ru: Dict = {
 };
 
 const cs: Dict = {
+  compare_photos: 'Porovnat výdej a vrácení', pdf_both: 'PDF: výdej a vrácení dohromady',
   step_save: 'Uložit', step_analysis: 'Analýza', step_send: 'Odeslat', an_title: 'Analýza poškození', an_need_save: 'Nejdřív pořiďte všech 24 fotek a stiskněte „Uložit“. Pak se zde objeví analýza.', an_choose: 'Porovnejte fotky z výdeje a vrácení a označte nová poškození. Když si nejste jistí, poraďte se s AI. Dokončit a odeslat lze až po vašem potvrzení.', an_ai: 'Zeptat se AI', an_ai_again: 'Zeptat se AI znovu', an_manual: 'Zkontrolováno, potvrzuji', an_done: 'Zkontroloval zaměstnanec', an_done_ai: 'Zkontroloval zaměstnanec s pomocí AI', an_done_manual: 'Zkontroloval zaměstnanec', an_confirm_manual: 'Porovnali jste sami všech 24 párů fotek a označili nová poškození?', finish_locked: 'Nejdřív zkontrolujte fotky a stiskněte „Zkontrolováno, potvrzuji“.', saved_now_analyse: 'Uloženo ✓ Teď zkontrolujte fotky a potvrďte.', err_analysis_missing: 'nejdřív je potřeba analýza', err_save_first: 'nejdřív stiskněte „Uložit“',
   err_photos_missing: 'na serveru nejsou všechny fotky',
   need_all_photos: 'Nejdřív pořiďte všech 24 fotek — chybí {n}. Bez všech fotek se protokol neuloží.',
@@ -127,6 +129,7 @@ const cs: Dict = {
 };
 
 const pl: Dict = {
+  compare_photos: 'Porównaj wydanie i zwrot', pdf_both: 'PDF: wydanie i zwrot razem',
   step_save: 'Zapisz', step_analysis: 'Analiza', step_send: 'Wyślij', an_title: 'Analiza uszkodzeń', an_need_save: 'Najpierw zrób wszystkie 24 zdjęcia i naciśnij „Zapisz”. Potem pojawi się tu analiza.', an_choose: 'Porównaj zdjęcia z wydania i zwrotu i zaznacz nowe uszkodzenia. W razie wątpliwości zapytaj AI. Zakończyć i wysłać można dopiero po Twoim potwierdzeniu.', an_ai: 'Zapytaj AI', an_ai_again: 'Zapytaj AI ponownie', an_manual: 'Sprawdzone, potwierdzam', an_done: 'Sprawdzone przez pracownika', an_done_ai: 'Sprawdzone przez pracownika z pomocą AI', an_done_manual: 'Sprawdzone przez pracownika', an_confirm_manual: 'Czy sam porównałeś wszystkie 24 pary zdjęć i zaznaczyłeś nowe uszkodzenia?', finish_locked: 'Najpierw sprawdź zdjęcia i naciśnij „Sprawdzone, potwierdzam”.', saved_now_analyse: 'Zapisano ✓ Teraz sprawdź zdjęcia i potwierdź.', err_analysis_missing: 'najpierw potrzebna analiza', err_save_first: 'najpierw naciśnij „Zapisz”',
   err_photos_missing: 'nie wszystkie zdjęcia są na serwerze',
   need_all_photos: 'Najpierw zrób wszystkie 24 zdjęcia — brakuje {n}. Bez wszystkich zdjęć protokół się nie zapisze.',
@@ -188,6 +191,7 @@ const pl: Dict = {
 };
 
 const en: Dict = {
+  compare_photos: 'Compare handover and return', pdf_both: 'PDF: handover and return together',
   step_save: 'Save', step_analysis: 'Analysis', step_send: 'Send', an_title: 'Damage analysis', an_need_save: 'First take all 24 photos and press “Save”. Then the analysis appears here.', an_choose: 'Compare handover and return photos and mark new damage. If unsure, ask AI. The return can be finished and sent only after you confirm.', an_ai: 'Ask AI', an_ai_again: 'Ask AI again', an_manual: 'Checked, I confirm', an_done: 'Checked by employee', an_done_ai: 'Checked by employee with AI help', an_done_manual: 'Checked by employee', an_confirm_manual: 'Did you compare all 24 photo pairs yourself and mark new damage?', finish_locked: 'Check the photos first and press “Checked, I confirm”.', saved_now_analyse: 'Saved ✓ Now check the photos and confirm.', err_analysis_missing: 'analysis needed first', err_save_first: 'press “Save” first',
   err_photos_missing: 'not all 24 photos are on the server',
   need_all_photos: 'Take all 24 photos first — {n} missing. The protocol is not saved without all photos.',
