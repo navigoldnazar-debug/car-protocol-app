@@ -7,9 +7,9 @@
   var ago = function (h) { return new Date(Date.now() - h * 3600e3).toISOString(); };
 
   var users = [
-    { id: 1, username: 'nazar', name: 'Nazar', role: 'manager', created_at: ago(400) },
-    { id: 2, username: 'petr', name: 'Petr Novák', role: 'worker', created_at: ago(300) },
-    { id: 3, username: 'ola', name: 'Ola Kowalska', role: 'worker', created_at: ago(200) },
+    { id: 1, username: 'nazar', name: 'Nazar', role: 'manager', branch: null, created_at: ago(400) },
+    { id: 2, username: 'petr', name: 'Petr Novák', role: 'worker', branch: 'CZ', created_at: ago(300) },
+    { id: 3, username: 'ola', name: 'Ola Kowalska', role: 'worker', branch: 'PL', created_at: ago(200) },
   ];
   var me = users[0], loggedIn = true;
   var protocols = [], photos = [], damages = [];
@@ -169,8 +169,9 @@
       return json(res);
     }
     if (path === '/api/users' && method === 'GET') return json({ users: users });
-    if (path === '/api/users' && method === 'POST') { users.push({ id: users.length + 1, username: body.username, name: body.name || body.username, role: body.role === 'manager' ? 'manager' : 'worker', created_at: new Date().toISOString() }); return json({ ok: true }); }
+    if (path === '/api/users' && method === 'POST') { users.push({ id: users.length + 1, username: body.username, name: body.name || body.username, role: body.role === 'manager' ? 'manager' : 'worker', branch: body.role === 'manager' ? null : (body.branch || null), created_at: new Date().toISOString() }); return json({ ok: true }); }
     if ((m = path.match(/^\/api\/users\/(\d+)$/)) && method === 'DELETE') { users = users.filter(function (x) { return x.id !== +m[1]; }); return json({ ok: true }); }
+    if ((m = path.match(/^\/api\/users\/(\d+)\/branch$/))) { var wu = users.find(function (x) { return x.id === +m[1]; }); if (wu) wu.branch = body.branch || null; return json({ ok: true }); }
     if (path.match(/^\/api\/users\/\d+\/password$/)) return json({ ok: true });
     if (path === '/api/admin/health') return json({ server: { ok: true, uptime: 7260, version: 'demo' }, db: { ok: true, ms: 3 }, storage: { ok: true, ms: 41 }, storageType: 's3', mail: { ok: true, provider: 'resend' }, ai: { ok: true }, lastBackup: ago(20) });
     return json({ error: 'demo' }, 404);

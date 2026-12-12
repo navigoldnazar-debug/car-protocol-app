@@ -45,16 +45,14 @@ function errText(e: unknown): string {
 }
 
 // ---------------------------------------------------------------- state
-interface Me { id: number; username: string; name: string; role: 'manager' | 'worker' }
+interface Me { id: number; username: string; name: string; role: 'manager' | 'worker'; branch?: 'CZ' | 'PL' | null }
 const S = {
   me: null as Me | null,
   ai: false,
   mail: false,
   branch: pref('cp_branch', 'CZ') as 'CZ' | 'PL',
-  currency: pref('cp_currency', ''),
   tab: 'all' as 'all' | 'saved' | 'out' | 'review' | 'closed',
 };
-if (!S.currency) S.currency = S.branch === 'PL' ? 'PLN' : 'CZK';
 
 const app = $('#app');
 let cleanup: (() => void) | null = null;
@@ -145,17 +143,18 @@ function header(nav?: Nav, active?: string): string {
     </nav>
     <span class="hsp"></span>
     <button id="upbadge" class="up" hidden></button>
-    <select id="h_cur" class="hcur" aria-label="${esc(t('currency'))}"><option>CZK</option><option>PLN</option></select>
+    <button id="h_br" class="hbr ${me.branch ? 'locked' : ''}" title="${esc(t('branch'))}">${S.branch === 'PL' ? '🇵🇱 Polska' : '🇨🇿 Česko'}</button>
     ${mgr ? `<button class="tbi gear" data-go="#/admin" title="${esc(t('management'))}" aria-label="${esc(t('management'))}">${icon('gear')}</button>` : ''}
   </header>`;
   if (!nav) return top;
   const nb = (n: Nav, go: string, label: string, ic = '') => `<button class="navb ${nav === n ? 'on' : ''}" data-go="${go}">${ic}${esc(label)}</button>`;
   return `${top}<section class="ctl">
     <div class="lbl">${esc(t('branch'))}</div>
-    <div class="seg br" id="h_branch">
+    ${me.branch ? `<div class="seg br" id="h_branch"><button class="on" disabled><span class="flag">${me.branch === 'PL' ? '🇵🇱' : '🇨🇿'}</span>${me.branch === 'PL' ? 'Polska' : 'Česko'}</button></div>
+      <div class="brlock">🔒 ${esc(t('branch_locked'))}</div>` : `<div class="seg br" id="h_branch">
       <button data-v="CZ" class="${S.branch === 'CZ' ? 'on' : ''}"><span class="flag">🇨🇿</span>Česko</button>
       <button data-v="PL" class="${S.branch === 'PL' ? 'on' : ''}"><span class="flag">🇵🇱</span>Polska</button>
-    </div>
+    </div>`}
     <div class="ctlrow">
       <div class="seg" id="h_lang">${LANGS.map((l) => `<button data-v="${l}" class="${l === lang() ? 'on' : ''}">${LANG_LABELS[l]}</button>`).join('')}</div>
       <div class="seg th" id="h_theme" aria-label="${esc(t('theme'))}">
@@ -187,8 +186,11 @@ function bindHeader(rerender: () => void) {
     setPref('cp_theme', v);
     document.querySelectorAll('#h_theme button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.v === v));
   });
-  const cu = $<HTMLSelectElement>('#h_cur'); cu.value = S.currency;
-  cu.onchange = () => { S.currency = cu.value; setPref('cp_currency', S.currency); };
+  $('#h_br').onclick = () => {
+    if (S.me?.branch) return toast(t('branch_locked'));
+    S.branch = S.branch === 'PL' ? 'CZ' : 'PL'; setPref('cp_branch', S.branch);
+    if (/^#\/(handover|return)\/./.test(location.hash)) go('#/home'); else rerender();
+  };
   const lo = document.getElementById('h_logout');
   if (lo) lo.onclick = async () => {
     if (pending().length && !confirm(t('logout_pending'))) return;
@@ -221,6 +223,7 @@ async function route() {
     try {
       const r = await get('/api/me');
       S.me = r.user; S.ai = r.ai; S.mail = r.mail;
+      if (r.user.branch) S.branch = r.user.branch;
     } catch {
       const s = await get('/api/setup').catch(() => ({ needsSetup: false }));
       return go(s.needsSetup ? '#/setup' : '#/login');
@@ -800,6 +803,7 @@ async function admWorkers(box: HTMLElement) {
   box.innerHTML = `
     ${users.map((u: any) => `<div class="item"><div class="body">
       <div class="title">${esc(u.name)} <span class="note">@${esc(u.username)} · ${esc(t(`role_${u.role}`))}</span></div>
+      ${u.role === 'worker' ? `<div class="seg wbr" data-ubr="${u.id}">${[['CZ', '🇨🇿 Česko'], ['PL', '🇵🇱 Polska'], ['', t('branch_both')]].map(([v, l]) => `<button data-v="${v}" class="${(u.branch || '') === v ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>` : ''}
       <div class="row">
         <button class="btn ghost small" data-pw="${u.id}" data-name="${esc(u.name)}">🔑 ${esc(t('reset_pw'))}</button>
         ${u.id !== S.me!.id ? `<button class="btn ghost small" data-rm="${u.id}" data-name="${esc(u.name)}" style="color:var(--red);border-color:var(--red)">✕ ${esc(t('remove'))}</button>` : ''}
@@ -809,14 +813,18 @@ async function admWorkers(box: HTMLElement) {
       <label>${esc(t('username'))}</label><input id="u_user" autocapitalize="none" autocomplete="off">
       <label>${esc(t('password'))}</label><input id="u_pw" autocomplete="off">
       <label>${esc(t('role'))}</label><select class="big" id="u_role"><option value="worker">${esc(t('role_worker'))}</option><option value="manager">${esc(t('role_manager'))}</option></select>
+      <label>${esc(t('branch'))}</label><select class="big" id="u_branch"><option value="${S.branch}">${S.branch === 'PL' ? '🇵🇱 Polska' : '🇨🇿 Česko'}</option><option value="${S.branch === 'PL' ? 'CZ' : 'PL'}">${S.branch === 'PL' ? '🇨🇿 Česko' : '🇵🇱 Polska'}</option><option value="">${esc(t('branch_both'))}</option></select>
       <div class="err" id="u_err"></div>
       <button class="btn green" id="u_add">${esc(t('add'))}</button></div>`;
   $('#u_add').onclick = async () => {
     try {
-      await post('/api/users', { name: $<HTMLInputElement>('#u_name').value, username: $<HTMLInputElement>('#u_user').value, password: $<HTMLInputElement>('#u_pw').value, role: $<HTMLSelectElement>('#u_role').value });
+      await post('/api/users', { name: $<HTMLInputElement>('#u_name').value, username: $<HTMLInputElement>('#u_user').value, password: $<HTMLInputElement>('#u_pw').value, role: $<HTMLSelectElement>('#u_role').value, branch: $<HTMLSelectElement>('#u_branch').value || null });
       toast(t('done')); admWorkers(box);
     } catch (e) { $('#u_err').textContent = e instanceof HttpError && e.status === 400 ? t('user_invalid') : errText(e); }
   };
+  box.querySelectorAll<HTMLElement>('[data-ubr]').forEach((g) => g.querySelectorAll<HTMLElement>('button').forEach((b) => (b.onclick = async () => {
+    try { await put(`/api/users/${g.dataset.ubr}/branch`, { branch: b.dataset.v || null }); g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); toast(t('done')); } catch (e) { toast(errText(e)); }
+  })));
   box.querySelectorAll<HTMLElement>('[data-pw]').forEach((b) => (b.onclick = async () => {
     const pw = prompt(t('new_pw_for', { name: b.dataset.name! }));
     if (pw == null) return;

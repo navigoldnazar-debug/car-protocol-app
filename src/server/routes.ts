@@ -15,6 +15,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const dateOrNull = (v: unknown) => (typeof v === 'string' && DATE.test(v) ? v : null);
 const branchOf = (v: unknown) => (v === 'PL' ? 'PL' : 'CZ');
+// A worker tied to a branch always works in that branch, whatever the phone asks for.
+const branchFor = (req: FastifyRequest, v: unknown) => req.user?.branch || branchOf(v);
+const branchOrNull = (v: unknown) => (v === 'CZ' || v === 'PL' ? v : null);
 const langOf = (v: unknown): Lang => (LANGS.includes(v as Lang) ? (v as Lang) : 'cs');
 const sigOf = (v: unknown) => (typeof v === 'string' && v.startsWith('data:image/png;base64,') && v.length < 400_000 ? v : null);
 
@@ -78,6 +81,15 @@ async function mailProtocol(protocolId: string, kind: 'out' | 'ret'): Promise<{ 
 }
 
 export async function routes(app: FastifyInstance) {
+  // Branch separation: a worker tied to a branch can't open or change the other branch's protocols.
+  app.addHook('preHandler', async (req, reply) => {
+    const b = req.user?.branch;
+    const id = (req.params as any)?.id;
+    if (!b || !id || !req.routeOptions.url?.startsWith('/api/protocols/:id') || !UUID.test(id)) return;
+    const p = await one<{ branch: string }>('SELECT branch FROM protocols WHERE id = $1', [id]);
+    if (p && p.branch !== b) return reply.code(403).send({ error: 'other_branch' });
+  });
+
   // ---------- first run / login ----------
   app.get('/api/setup', async () => {
     const r = await one<{ n: string }>('SELECT count(*) AS n FROM users');
@@ -124,7 +136,7 @@ export async function routes(app: FastifyInstance) {
 
   // ---------- home ----------
   app.get('/api/summary', { preHandler: requireUser }, async (req) => {
-    const branch = branchOf((req.query as any).branch);
+    const branch = branchFor(req, (req.query as any).branch);
     const counts = await q<{ status: string; n: string }>(`SELECT status, count(*) AS n FROM protocols WHERE branch = $1 AND status <> 'draft' GROUP BY status`, [branch]);
     const review = await q(`SELECT id, plate, contract FROM protocols WHERE branch = $1 AND status = 'review' ORDER BY updated_at DESC LIMIT 50`, [branch]);
     const overdue = await q(`SELECT id, plate, contract, date_back FROM protocols WHERE branch = $1 AND status = 'out' AND date_back < current_date ORDER BY date_back LIMIT 50`, [branch]);
@@ -135,7 +147,7 @@ export async function routes(app: FastifyInstance) {
 
   app.get('/api/protocols', { preHandler: requireUser }, async (req) => {
     const qs = req.query as any;
-    const branch = branchOf(qs.branch);
+    const branch = branchFor(req, qs.branch);
     const limit = Math.min(Math.max(Number(qs.limit) || 20, 1), 100);
     const offset = Math.max(Number(qs.offset) || 0, 0);
     const where: string[] = ['p.branch = $1', `p.status <> 'draft'`];
@@ -198,7 +210,7 @@ export async function routes(app: FastifyInstance) {
     const userId = req.user!.id;
     if (side === 'out') {
       await q(`INSERT INTO protocols (id, branch, status, created_by, updated_by) VALUES ($1, $2, 'draft', $3, $3) ON CONFLICT (id) DO NOTHING`,
-        [id, branchOf(fields.branch), userId]);
+        [id, branchFor(req, fields.branch), userId]);
     }
     const p = await one('SELECT status FROM protocols WHERE id = $1', [id]);
     if (!p) return reply.code(404).send({ error: 'not_found' });
@@ -245,7 +257,7 @@ export async function routes(app: FastifyInstance) {
     if (existing && ['review', 'closed'].includes(existing.status)) return reply.code(409).send({ error: 'locked' });
     await q(
       `INSERT INTO protocols (id, branch, status, created_by, updated_by) VALUES ($1, $2, 'draft', $3, $3) ON CONFLICT (id) DO NOTHING`,
-      [id, branchOf(b?.branch), userId]);
+      [id, branchFor(req, b?.branch), userId]);
     await saveDamages(id, 'out', damagesOf(b?.damages), userId);
     const n = await countMain(id, 'out');
     const status = n >= ZONE_COUNT ? 'out' : 'saved';
@@ -341,9 +353,9 @@ export async function routes(app: FastifyInstance) {
     if (m) { ref = m[1]; kind = 'ret'; }
     const key = ref.replace(/\s+/g, '');
     const p = await one(
-      `SELECT id, branch, contract, plate FROM protocols WHERE status <> 'draft' AND
+      `SELECT id, branch, contract, plate FROM protocols WHERE status <> 'draft' AND ($2::text IS NULL OR branch = $2) AND
          (replace(upper(contract), ' ', '') = $1 OR (contract = '' AND replace(upper(plate), ' ', '') = $1))
-       ORDER BY updated_at DESC LIMIT 1`, [key]);
+       ORDER BY updated_at DESC LIMIT 1`, [key, req.user.branch]);
     if (!p) return reply.code(404).type('text/plain; charset=utf-8').send('Protocol not found');
     const pdf = await buildPdf(p.id, kind, pdfLangForBranch(p.branch));
     const name = `${(p.contract || p.plate).replace(/[^\w-]+/g, '_')}${kind === 'ret' ? '-return' : ''}.pdf`;
@@ -363,7 +375,7 @@ export async function routes(app: FastifyInstance) {
   });
 
   app.get('/api/users', { preHandler: requireManager }, async () => {
-    return { users: await q('SELECT id, username, name, role, created_at FROM users WHERE active ORDER BY role, name') };
+    return { users: await q('SELECT id, username, name, role, branch, created_at FROM users WHERE active ORDER BY role, name') };
   });
 
   app.post('/api/users', { preHandler: requireManager }, async (req, reply) => {
@@ -372,16 +384,24 @@ export async function routes(app: FastifyInstance) {
     const name = str(b?.name, 80) || username;
     const password = typeof b?.password === 'string' ? b.password : '';
     const role = b?.role === 'manager' ? 'manager' : 'worker';
+    const branch = role === 'manager' ? null : branchOrNull(b?.branch);
     if (!/^[a-z0-9._-]{2,60}$/.test(username) || password.length < 6) return reply.code(400).send({ error: 'invalid' });
     const exists = await one('SELECT id, active FROM users WHERE username = $1', [username]);
     if (exists?.active) return reply.code(409).send({ error: 'exists' });
     const hash = await hashPassword(password);
     if (exists) {
-      await q('UPDATE users SET name = $2, password_hash = $3, role = $4, active = TRUE WHERE id = $1', [exists.id, name, hash, role]);
+      await q('UPDATE users SET name = $2, password_hash = $3, role = $4, branch = $5, active = TRUE WHERE id = $1', [exists.id, name, hash, role, branch]);
     } else {
-      await q('INSERT INTO users (username, name, password_hash, role) VALUES ($1, $2, $3, $4)', [username, name, hash, role]);
+      await q('INSERT INTO users (username, name, password_hash, role, branch) VALUES ($1, $2, $3, $4, $5)', [username, name, hash, role, branch]);
     }
     await logEvent(null, req.user!.id, 'user_added', { username });
+    return { ok: true };
+  });
+
+  app.put('/api/users/:id/branch', { preHandler: requireManager }, async (req) => {
+    const id = Number((req.params as any).id);
+    await q(`UPDATE users SET branch = $2 WHERE id = $1 AND role = 'worker'`, [id, branchOrNull((req.body as any)?.branch)]);
+    await logEvent(null, req.user!.id, 'user_branch', { user: id, branch: (req.body as any)?.branch ?? null });
     return { ok: true };
   });
 

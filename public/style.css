@@ -184,3 +184,9 @@ h2{font-weight:800}
 .bottom .btn{font-size:17px;line-height:1.15}
 .nw{white-space:nowrap}
 .ctl input,.card input{background:var(--card2);border-color:transparent}
+.hbr{border:0;background:#2a3036;color:#fff;font-weight:800;font-size:15px;border-radius:999px;height:40px;padding:0 13px;white-space:nowrap;cursor:pointer}
+.hbr.locked{background:transparent;color:#c9cdd1}
+.brlock{color:var(--mute);font-size:14px;font-weight:600;margin:8px 4px 0}
+.seg.br button:disabled{opacity:1}
+.seg.wbr{margin:10px 0 2px}.seg.wbr button{min-height:42px;font-size:15px;padding:0 14px}
+@media (max-width:440px){.tbn .tbi:nth-child(4){display:none}.hbr{font-size:14px;padding:0 10px}}
