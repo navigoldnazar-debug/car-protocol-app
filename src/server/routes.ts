@@ -337,9 +337,11 @@ export async function routes(app: FastifyInstance) {
     if (!p) return reply.code(404).send({ error: 'not_found' });
     if (p.status !== 'review') return reply.code(409).send({ error: 'save_first' });
     if ((await countMain(id, 'ret')) < ZONE_COUNT) return reply.code(409).send({ error: 'photos_missing' });
-    await q(`UPDATE protocols SET checked_at = now(), checked_by = $2, check_kind = 'manual' WHERE id = $1`, [id, req.user!.id]);
-    await logEvent(id, req.user!.id, 'analysis_manual');
-    return { ok: true, checked_at: new Date().toISOString(), check_kind: 'manual' };
+    const r = await one<{ kind: string }>(
+      `UPDATE protocols SET checked_at = now(), checked_by = $2, check_kind = CASE WHEN ai_result IS NULL THEN 'manual' ELSE 'ai' END
+       WHERE id = $1 RETURNING check_kind AS kind`, [id, req.user!.id]);
+    await logEvent(id, req.user!.id, 'analysis_confirmed', { kind: r?.kind });
+    return { ok: true, checked_at: new Date().toISOString(), check_kind: r?.kind };
   });
 
   app.post('/api/protocols/:id/ai', { preHandler: requireUser }, async (req, reply) => {
@@ -350,7 +352,8 @@ export async function routes(app: FastifyInstance) {
     if (st?.status !== 'review') return reply.code(409).send({ error: 'save_first' });
     try {
       const r = await aiCompare(id, langOf((req.body as any)?.lang));
-      await q(`UPDATE protocols SET ai_result = $2, checked_at = now(), checked_by = $3, check_kind = 'ai' WHERE id = $1 AND status = 'review'`, [id, JSON.stringify(r), req.user!.id]);
+      // AI is only a consultation; the worker still confirms the analysis.
+      await q(`UPDATE protocols SET ai_result = $2 WHERE id = $1 AND status = 'review'`, [id, JSON.stringify(r)]);
       await logEvent(id, req.user!.id, 'ai');
       return r;
     } catch (e: any) {

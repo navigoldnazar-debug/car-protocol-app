@@ -778,9 +778,9 @@ async function screenReturn(id: string) {
     const box = $('#r_an');
     if (!saved()) box.innerHTML = `<p class="meta" style="margin:0">${esc(t('an_need_save'))}</p>`;
     else box.innerHTML = `
-      ${checked() ? `<div class="andone">✓ ${esc(p.check_kind === 'ai' ? t('an_done_ai') : t('an_done_manual'))} · ${esc(p.checked_name || S.me!.name)} · ${esc(fmtTs(p.checked_at))}</div>` : `<p class="meta" style="margin:0 0 10px">${esc(t('an_choose'))}</p>`}
-      <div class="row"><button class="btn ${checked() ? 'ghost' : 'lime'} small" id="r_ai">🤖 ${esc(t('an_ai'))}</button>
-      <button class="btn ghost small" id="r_manual">👁 ${esc(t('an_manual'))}</button></div>`;
+      ${checked() ? `<div class="andone">✓ ${esc(p.check_kind === 'ai' ? t('an_done_ai') : t('an_done'))} · ${esc(p.checked_name || S.me!.name)} · ${esc(fmtTs(p.checked_at))}</div>` : `<p class="meta" style="margin:0 0 10px">${esc(t('an_choose'))}</p>`}
+      ${checked() ? '' : `<button class="btn lime" id="r_manual">✓ ${esc(t('an_manual'))}</button>`}
+      <button class="btn ghost small" id="r_ai">🤖 ${esc(ai ? t('an_ai_again') : t('an_ai'))}</button>`;
     const fin = document.getElementById('r_finish');
     if (fin) fin.classList.toggle('locked', !checked());
     if (!saved()) return;
@@ -793,16 +793,16 @@ async function screenReturn(id: string) {
         ai = await post(`/api/protocols/${id}/ai`, { lang: lang() });
         const bad = ai.zones.filter((z: any) => z.new_damage).length;
         toast(bad ? t('ai_found', { n: bad }) : t('ai_none'), 6000);
-        p.checked_at = new Date().toISOString(); p.check_kind = 'ai'; p.checked_name = S.me!.name;
         renderRows(); renderAnalysis();
       } catch (e) { toast(`${t('ai_failed')}: ${errText(e)}`, 6000); b.disabled = false; b.textContent = `🤖 ${t('an_ai')}`; }
     };
-    $('#r_manual').onclick = async () => {
+    const mb = document.getElementById('r_manual');
+    if (mb) mb.onclick = async () => {
       if (!confirm(t('an_confirm_manual'))) return;
       try {
         const r = await post(`/api/protocols/${id}/analysis`);
-        p.checked_at = r.checked_at; p.check_kind = 'manual'; p.checked_name = S.me!.name;
-        renderAnalysis(); toast(t('an_done_manual'));
+        p.checked_at = r.checked_at; p.check_kind = r.check_kind; p.checked_name = S.me!.name;
+        renderAnalysis(); toast(t('an_done'));
       } catch (e) { toast(errText(e), 5000); }
     };
   }

@@ -169,8 +169,8 @@
     }
     if ((m = path.match(/^\/api\/protocols\/([^/]+)\/analysis$/))) {
       var mp = find(m[1]); if (!mp || mp.status !== 'review') return json({ error: 'save_first' }, 409);
-      mp.checked_at = new Date().toISOString(); mp.check_kind = 'manual'; mp.checked_name = me.name;
-      return json({ ok: true, checked_at: mp.checked_at, check_kind: 'manual' });
+      mp.checked_at = new Date().toISOString(); mp.check_kind = mp.ai_result ? 'ai' : 'manual'; mp.checked_name = me.name;
+      return json({ ok: true, checked_at: mp.checked_at, check_kind: mp.check_kind });
     }
     if ((m = path.match(/^\/api\/protocols\/([^/]+)\/ai$/))) {
       var sp = find(m[1]); if (!sp || sp.status !== 'review') return json({ error: 'save_first' }, 409);
@@ -178,7 +178,7 @@
       var ap = find(m[1]), z = ap && damages.find(function (d) { return d.protocol_id === ap.id && d.side === 'ret'; });
       var res = z ? { zones: [{ zone: z.zone, new_damage: true, text: 'Похоже на новое повреждение: ' + (z.note || 'проверьте эту часть') }], summary: 'Найдено возможных новых повреждений: 1. Проверьте отмеченную часть.' }
         : { zones: [], summary: 'Новых повреждений не найдено: машина выглядит так же, как при выдаче.' };
-      if (ap) { ap.ai_result = res; ap.checked_at = new Date().toISOString(); ap.check_kind = 'ai'; ap.checked_name = me.name; }
+      if (ap) ap.ai_result = res;
       return json(res);
     }
     if (path === '/api/users' && method === 'GET') return json({ users: users });

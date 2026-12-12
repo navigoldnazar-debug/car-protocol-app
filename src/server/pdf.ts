@@ -14,28 +14,28 @@ const FONT_BOLD = path.join(fontDir, 'DejaVuSans-Bold.ttf');
 
 const T: Record<Lang, Record<string, string>> = {
   cs: {
-    analysis: 'Analýza poškození', anAi: 'AI', anManual: 'ručně', accessories: 'Příslušenství', accNone: 'žádné', accBack: 'vráceno', accMissing: 'CHYBÍ', handover: 'Předávací protokol', ret: 'Protokol o vrácení vozidla', branch: 'Pobočka', contract: 'Číslo smlouvy',
+    analysis: 'Analýza poškození', anAi: 'zaměstnanec, s pomocí AI', anManual: 'zaměstnanec', accessories: 'Příslušenství', accNone: 'žádné', accBack: 'vráceno', accMissing: 'CHYBÍ', handover: 'Předávací protokol', ret: 'Protokol o vrácení vozidla', branch: 'Pobočka', contract: 'Číslo smlouvy',
     plate: 'SPZ', dateOut: 'Datum výdeje', dateBack: 'Datum vrácení', email: 'E-mail klienta', fuel: 'Palivo',
     km: 'Stav km', created: 'Vytvořil', returnedBy: 'Vrácení převzal', signature: 'Podpis klienta', photos: 'Fotografie',
     atHandover: 'Při výdeji', atReturn: 'Při vrácení', damage: 'Poškození', noPhoto: 'bez fotografie', closeUp: 'Detail',
     generated: 'Vytvořeno', ai: 'Kontrola AI', noSig: 'bez podpisu', page: 'Strana',
   },
   pl: {
-    analysis: 'Analiza uszkodzeń', anAi: 'AI', anManual: 'ręcznie', accessories: 'Akcesoria', accNone: 'brak', accBack: 'zwrócono', accMissing: 'BRAK', handover: 'Protokół wydania pojazdu', ret: 'Protokół zwrotu pojazdu', branch: 'Oddział', contract: 'Numer umowy',
+    analysis: 'Analiza uszkodzeń', anAi: 'pracownik, z pomocą AI', anManual: 'pracownik', accessories: 'Akcesoria', accNone: 'brak', accBack: 'zwrócono', accMissing: 'BRAK', handover: 'Protokół wydania pojazdu', ret: 'Protokół zwrotu pojazdu', branch: 'Oddział', contract: 'Numer umowy',
     plate: 'Nr rejestracyjny', dateOut: 'Data wydania', dateBack: 'Data zwrotu', email: 'E-mail klienta', fuel: 'Paliwo',
     km: 'Przebieg', created: 'Wydał', returnedBy: 'Zwrot przyjął', signature: 'Podpis klienta', photos: 'Zdjęcia',
     atHandover: 'Przy wydaniu', atReturn: 'Przy zwrocie', damage: 'Uszkodzenie', noPhoto: 'brak zdjęcia', closeUp: 'Zbliżenie',
     generated: 'Utworzono', ai: 'Kontrola AI', noSig: 'brak podpisu', page: 'Strona',
   },
   en: {
-    analysis: 'Damage analysis', anAi: 'AI', anManual: 'by hand', accessories: 'Accessories', accNone: 'none', accBack: 'returned', accMissing: 'MISSING', handover: 'Vehicle handover protocol', ret: 'Vehicle return protocol', branch: 'Branch', contract: 'Contract no.',
+    analysis: 'Damage analysis', anAi: 'employee, with AI help', anManual: 'employee', accessories: 'Accessories', accNone: 'none', accBack: 'returned', accMissing: 'MISSING', handover: 'Vehicle handover protocol', ret: 'Vehicle return protocol', branch: 'Branch', contract: 'Contract no.',
     plate: 'Plate', dateOut: 'Handover date', dateBack: 'Return date', email: 'Customer e-mail', fuel: 'Fuel',
     km: 'Mileage', created: 'Handed over by', returnedBy: 'Return taken by', signature: 'Customer signature', photos: 'Photos',
     atHandover: 'At handover', atReturn: 'At return', damage: 'Damage', noPhoto: 'no photo', closeUp: 'Close-up',
     generated: 'Generated', ai: 'AI check', noSig: 'not signed', page: 'Page',
   },
   ru: {
-    analysis: 'Анализ повреждений', anAi: 'AI', anManual: 'вручную', accessories: 'Аксессуары', accNone: 'нет', accBack: 'вернули', accMissing: 'НЕ ВЕРНУЛИ', handover: 'Протокол выдачи автомобиля', ret: 'Протокол возврата автомобиля', branch: 'Филиал', contract: 'Номер договора',
+    analysis: 'Анализ повреждений', anAi: 'сотрудник, с помощью AI', anManual: 'сотрудник', accessories: 'Аксессуары', accNone: 'нет', accBack: 'вернули', accMissing: 'НЕ ВЕРНУЛИ', handover: 'Протокол выдачи автомобиля', ret: 'Протокол возврата автомобиля', branch: 'Филиал', contract: 'Номер договора',
     plate: 'Номер машины', dateOut: 'Дата выдачи', dateBack: 'Дата возврата', email: 'E-mail клиента', fuel: 'Топливо',
     km: 'Пробег', created: 'Выдал', returnedBy: 'Возврат принял', signature: 'Подпись клиента', photos: 'Фото',
     atHandover: 'При выдаче', atReturn: 'При возврате', damage: 'Повреждение', noPhoto: 'нет фото', closeUp: 'Крупный план',
