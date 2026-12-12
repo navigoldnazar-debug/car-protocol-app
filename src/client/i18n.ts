@@ -5,6 +5,7 @@ export const LANG_LABELS: Record<Lang, string> = { cs: 'CS', en: 'EN', pl: 'PL',
 type Dict = Record<string, string>;
 
 const ru: Dict = {
+  step_save: 'Сохранить', step_analysis: 'Анализ', step_send: 'Отправить', an_title: 'Анализ повреждений', an_need_save: 'Сначала снимите все 24 фото и нажмите «Сохранить». После этого здесь появится анализ.', an_choose: 'Сравните фото выдачи и возврата: пусть это сделает AI или проверьте сами. Только после анализа можно завершить и отправить клиенту.', an_ai: 'Анализ AI', an_manual: 'Проверил сам', an_done_ai: 'Анализ сделан AI', an_done_manual: 'Проверено вручную', an_confirm_manual: 'Вы сами сравнили все 24 пары фото и отметили новые повреждения?', finish_locked: 'Сначала сделайте анализ: AI или «Проверил сам».', saved_now_analyse: 'Сохранено ✓ Теперь анализ: AI или «Проверил сам».', err_analysis_missing: 'сначала нужен анализ', err_save_first: 'сначала нажмите «Сохранить»',
   err_photos_missing: 'не все 24 фото на сервере',
   need_all_photos: 'Сначала сделайте все 24 фото — не хватает {n}. Без всех фото протокол не сохраняется.',
   tab_ready: 'Готовы к выдаче', st_ready: 'ГОТОВА К ВЫДАЧЕ', give_to_client: 'Выдать клиенту', ready_info: 'Машина подготовлена: все 24 фото уже есть. Впишите клиента, дайте подписать и нажмите «Сохранить и отправить» — машина будет выдана.', saved_ready: 'подготовлена. Когда приедет клиент: «Выдать клиенту».', accessories: 'Аксессуары', acc_note_ph: 'Другое: напр. 2 детских кресла, ключ от бокса', acc_check: 'Аксессуары — всё вернули?', acc_check_hint: 'Снимите отметку с того, что не вернули',
@@ -65,6 +66,7 @@ const ru: Dict = {
 };
 
 const cs: Dict = {
+  step_save: 'Uložit', step_analysis: 'Analýza', step_send: 'Odeslat', an_title: 'Analýza poškození', an_need_save: 'Nejdřív pořiďte všech 24 fotek a stiskněte „Uložit“. Pak se zde objeví analýza.', an_choose: 'Porovnejte fotky z výdeje a vrácení: nechte to na AI, nebo zkontrolujte sami. Dokončit a odeslat klientovi lze až po analýze.', an_ai: 'Analýza AI', an_manual: 'Zkontroloval jsem sám', an_done_ai: 'Analýzu provedla AI', an_done_manual: 'Zkontrolováno ručně', an_confirm_manual: 'Porovnali jste sami všech 24 párů fotek a označili nová poškození?', finish_locked: 'Nejdřív udělejte analýzu: AI nebo „Zkontroloval jsem sám“.', saved_now_analyse: 'Uloženo ✓ Teď analýza: AI nebo „Zkontroloval jsem sám“.', err_analysis_missing: 'nejdřív je potřeba analýza', err_save_first: 'nejdřív stiskněte „Uložit“',
   err_photos_missing: 'na serveru nejsou všechny fotky',
   need_all_photos: 'Nejdřív pořiďte všech 24 fotek — chybí {n}. Bez všech fotek se protokol neuloží.',
   tab_ready: 'Připraveno k výdeji', st_ready: 'PŘIPRAVENO K VÝDEJI', give_to_client: 'Vydat klientovi', ready_info: 'Auto je připravené: všech 24 fotek je hotovo. Doplňte klienta, nechte podepsat a stiskněte „Uložit a odeslat“ — auto bude vydáno.', saved_ready: 'připraveno. Až klient přijde: „Vydat klientovi“.', accessories: 'Příslušenství', acc_note_ph: 'Jiné: např. 2 dětské sedačky, klíč od boxu', acc_check: 'Příslušenství — vše vráceno?', acc_check_hint: 'Odznačte, co se nevrátilo',
@@ -125,6 +127,7 @@ const cs: Dict = {
 };
 
 const pl: Dict = {
+  step_save: 'Zapisz', step_analysis: 'Analiza', step_send: 'Wyślij', an_title: 'Analiza uszkodzeń', an_need_save: 'Najpierw zrób wszystkie 24 zdjęcia i naciśnij „Zapisz”. Potem pojawi się tu analiza.', an_choose: 'Porównaj zdjęcia z wydania i zwrotu: niech zrobi to AI albo sprawdź sam. Zakończyć i wysłać klientowi można dopiero po analizie.', an_ai: 'Analiza AI', an_manual: 'Sprawdziłem sam', an_done_ai: 'Analizę wykonało AI', an_done_manual: 'Sprawdzono ręcznie', an_confirm_manual: 'Czy sam porównałeś wszystkie 24 pary zdjęć i zaznaczyłeś nowe uszkodzenia?', finish_locked: 'Najpierw zrób analizę: AI albo „Sprawdziłem sam”.', saved_now_analyse: 'Zapisano ✓ Teraz analiza: AI albo „Sprawdziłem sam”.', err_analysis_missing: 'najpierw potrzebna analiza', err_save_first: 'najpierw naciśnij „Zapisz”',
   err_photos_missing: 'nie wszystkie zdjęcia są na serwerze',
   need_all_photos: 'Najpierw zrób wszystkie 24 zdjęcia — brakuje {n}. Bez wszystkich zdjęć protokół się nie zapisze.',
   tab_ready: 'Gotowe do wydania', st_ready: 'GOTOWE DO WYDANIA', give_to_client: 'Wydaj klientowi', ready_info: 'Auto przygotowane: wszystkie 24 zdjęcia są gotowe. Wpisz klienta, daj do podpisu i naciśnij „Zapisz i wyślij” — auto zostanie wydane.', saved_ready: 'przygotowane. Gdy przyjdzie klient: „Wydaj klientowi”.', accessories: 'Akcesoria', acc_note_ph: 'Inne: np. 2 foteliki, kluczyk do boxu', acc_check: 'Akcesoria — wszystko zwrócone?', acc_check_hint: 'Odznacz to, czego nie zwrócono',
@@ -185,6 +188,7 @@ const pl: Dict = {
 };
 
 const en: Dict = {
+  step_save: 'Save', step_analysis: 'Analysis', step_send: 'Send', an_title: 'Damage analysis', an_need_save: 'First take all 24 photos and press “Save”. Then the analysis appears here.', an_choose: 'Compare handover and return photos: let AI do it or check yourself. The return can be finished and sent only after the analysis.', an_ai: 'AI analysis', an_manual: 'I checked myself', an_done_ai: 'Analysed by AI', an_done_manual: 'Checked by hand', an_confirm_manual: 'Did you compare all 24 photo pairs yourself and mark new damage?', finish_locked: 'Do the analysis first: AI or “I checked myself”.', saved_now_analyse: 'Saved ✓ Now the analysis: AI or “I checked myself”.', err_analysis_missing: 'analysis needed first', err_save_first: 'press “Save” first',
   err_photos_missing: 'not all 24 photos are on the server',
   need_all_photos: 'Take all 24 photos first — {n} missing. The protocol is not saved without all photos.',
   tab_ready: 'Ready for pickup', st_ready: 'READY FOR PICKUP', give_to_client: 'Hand over to client', ready_info: 'Car is prepared: all 24 photos are done. Enter the client, get the signature and press “Save and send” — the car is handed over.', saved_ready: 'prepared. When the client arrives: “Hand over to client”.', accessories: 'Accessories', acc_note_ph: 'Other: e.g. 2 child seats, roof box key', acc_check: 'Accessories — all returned?', acc_check_hint: 'Untick anything not returned',

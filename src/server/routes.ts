@@ -182,7 +182,7 @@ export async function routes(app: FastifyInstance) {
     const id = (req.params as any).id;
     if (!UUID.test(id)) return reply.code(400).send({ error: 'bad_id' });
     const p = await one(
-      `SELECT p.*, cu.name AS created_name, uu.name AS updated_name,
+      `SELECT p.*, cu.name AS created_name, uu.name AS updated_name, (SELECT name FROM users WHERE id = p.checked_by) AS checked_name,
               CASE WHEN p.checking_at > now() - interval '2 hours' THEN chk.name END AS checking_name
        FROM protocols p LEFT JOIN users cu ON cu.id = p.created_by LEFT JOIN users uu ON uu.id = p.updated_by
        LEFT JOIN users chk ON chk.id = p.checking_by WHERE p.id = $1`, [id]);
@@ -229,6 +229,8 @@ export async function routes(app: FastifyInstance) {
          key_thumb = EXCLUDED.key_thumb, taken_by = EXCLUDED.taken_by, taken_at = now()`,
       [photoId, id, side, zone, kind, `${base}.jpg`, `${base}-t.jpg`, userId]);
     if (old) { storage.del(old.key_full).catch(() => {}); storage.del(old.key_thumb).catch(() => {}); }
+    // a new return photo after the analysis means the analysis has to be done again
+    if (side === 'ret') await q('UPDATE protocols SET checked_at = NULL, checked_by = NULL, check_kind = NULL WHERE id = $1', [id]);
     await logEvent(id, userId, 'photo', { side, zone, kind });
     return { id: photoId };
   });
@@ -302,6 +304,11 @@ export async function routes(app: FastifyInstance) {
     if (!p) return reply.code(404).send({ error: 'not_found' });
     if (!['out', 'review'].includes(p.status)) return reply.code(409).send({ error: 'wrong_status' });
     if ((await countMain(id, 'ret')) < ZONE_COUNT) return reply.code(409).send({ error: 'photos_missing' });
+    // Nazar 2026-12-12: save first, then analysis (AI or by hand), only then finish and send to the client.
+    if (b?.finish) {
+      const c = await one('SELECT status, checked_at FROM protocols WHERE id = $1', [id]);
+      if (c.status !== 'review' || !c.checked_at) return reply.code(409).send({ error: 'analysis_missing' });
+    }
     const userId = req.user!.id;
     await saveDamages(id, 'ret', damagesOf(b?.damages), userId);
     const kmNum = Number(String(b?.km ?? '').replace(/\s/g, ''));
@@ -322,13 +329,28 @@ export async function routes(app: FastifyInstance) {
     return { status, ...mail };
   });
 
+  // «Проверил сам»: the worker compared the photos by hand
+  app.post('/api/protocols/:id/analysis', { preHandler: requireUser }, async (req, reply) => {
+    const id = (req.params as any).id;
+    if (!UUID.test(id)) return reply.code(400).send({ error: 'bad_id' });
+    const p = await one('SELECT status FROM protocols WHERE id = $1', [id]);
+    if (!p) return reply.code(404).send({ error: 'not_found' });
+    if (p.status !== 'review') return reply.code(409).send({ error: 'save_first' });
+    if ((await countMain(id, 'ret')) < ZONE_COUNT) return reply.code(409).send({ error: 'photos_missing' });
+    await q(`UPDATE protocols SET checked_at = now(), checked_by = $2, check_kind = 'manual' WHERE id = $1`, [id, req.user!.id]);
+    await logEvent(id, req.user!.id, 'analysis_manual');
+    return { ok: true, checked_at: new Date().toISOString(), check_kind: 'manual' };
+  });
+
   app.post('/api/protocols/:id/ai', { preHandler: requireUser }, async (req, reply) => {
     const id = (req.params as any).id;
     if (!UUID.test(id)) return reply.code(400).send({ error: 'bad_id' });
     if (!aiConfigured()) return reply.code(503).send({ error: 'ai_not_configured' });
+    const st = await one('SELECT status FROM protocols WHERE id = $1', [id]);
+    if (st?.status !== 'review') return reply.code(409).send({ error: 'save_first' });
     try {
       const r = await aiCompare(id, langOf((req.body as any)?.lang));
-      await q('UPDATE protocols SET ai_result = $2 WHERE id = $1', [id, JSON.stringify(r)]);
+      await q(`UPDATE protocols SET ai_result = $2, checked_at = now(), checked_by = $3, check_kind = 'ai' WHERE id = $1 AND status = 'review'`, [id, JSON.stringify(r), req.user!.id]);
       await logEvent(id, req.user!.id, 'ai');
       return r;
     } catch (e: any) {

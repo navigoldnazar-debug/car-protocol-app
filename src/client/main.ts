@@ -669,6 +669,7 @@ async function screenReturn(id: string) {
     <div class="eyebrow">${esc(t('return_title'))} · ${p.branch === 'PL' ? '🇵🇱 Polska' : '🇨🇿 Česko'}</div>
     <h1><span class="nw">${esc(p.plate || '—')}</span> · <span class="nw">${esc(p.contract || '—')}</span></h1>
     <div class="meta" style="margin:-4px 0 14px">${fmtDate(p.date_out)} → ${fmtDate(p.date_back)} · ${esc(p.email || '')}</div>
+    ${closed ? '' : '<div class="steps" id="r_steps"></div>'}
     ${closed ? `<div class="infobox">${esc(t('st_closed'))} · ${esc(fmtTs(p.returned_at))} · <a href="${pdfUrl(p, 'ret')}" target="_blank" rel="noopener">PDF</a></div>` : ''}
     <div class="card"><div class="row">
       <div><label style="margin-top:0" for="r_fuel">${esc(t('fuel'))}</label><input id="r_fuel" value="${esc(p.fuel || '')}" placeholder="3/4" ${closed ? 'disabled' : ''}></div>
@@ -676,11 +677,11 @@ async function screenReturn(id: string) {
     </div></div>
     ${(p.accessories || []).length ? `<h3>${esc(t('acc_check'))}</h3><div class="card"><div class="accgrid" id="r_acc">${(p.accessories as string[]).map((k) => `<button type="button" class="acc ${!p.acc_ret || p.acc_ret.includes(k) ? 'on' : ''}" data-acc="${esc(k)}" ${closed ? 'disabled' : ''}>${esc(accName(k, lang()))}</button>`).join('')}</div>
       <div class="meta" style="margin-top:8px">${esc(t('acc_check_hint'))}${p.acc_note ? ` · ${esc(p.acc_note)}` : ''}</div></div>` : ''}
-    <button class="btn ghost" id="r_ai">🤖 ${esc(t('ai_btn'))}</button>
     <div id="r_aisum"></div>
     <div class="progress" id="r_prog"></div><div class="bar"><i id="r_bar"></i></div>
     <div class="colhead"><div>${esc(t('col_out'))}</div><div>${esc(t('col_ret'))}</div></div>
     <div id="r_rows"></div>
+    ${closed ? '' : `<h3>${esc(t('an_title'))}</h3><div class="card" id="r_an"></div>`}
     <div class="card">
       <label style="margin-top:0">${esc(t('return_sig'))}</label>
       <canvas class="sig" id="r_sig"></canvas>
@@ -768,20 +769,43 @@ async function screenReturn(id: string) {
   const off = onQueue((ev) => { if (ev.type === 'change' && !(document.activeElement as HTMLElement)?.dataset?.note) renderRows(); });
   cleanup = () => off();
 
-  $('#r_ai').onclick = async () => {
-    if (!S.ai) return toast(t('ai_not_configured'), 5000);
-    if (pending(id).some((j) => j.type === 'photo')) return toast(t('ai_wait_upload'), 5000);
-    if (!Array.from({ length: ZONE_COUNT }, (_, i) => i + 1).some(has)) return toast(t('ai_need_photos'));
-    const b = $('#r_ai') as HTMLButtonElement;
-    b.disabled = true; b.textContent = `🤖 ${t('ai_running')}`;
-    try {
-      ai = await post(`/api/protocols/${id}/ai`, { lang: lang() });
-      const bad = ai.zones.filter((z: any) => z.new_damage).length;
-      toast(bad ? t('ai_found', { n: bad }) : t('ai_none'), 6000);
-      renderRows();
-    } catch (e) { toast(`${t('ai_failed')}: ${errText(e)}`, 6000); }
-    finally { b.disabled = false; b.textContent = `🤖 ${t('ai_btn')}`; }
-  };
+  const saved = () => p.status === 'review';
+  const checked = () => saved() && !!p.checked_at;
+  function renderAnalysis() {
+    if (closed) return;
+    const st = (n: number, label: string, ok: boolean, now: boolean) => `<span class="step ${ok ? 'ok' : now ? 'now' : ''}"><b>${ok ? '✓' : n}</b>${esc(label)}</span>`;
+    $('#r_steps').innerHTML = st(1, t('step_save'), saved(), !saved()) + st(2, t('step_analysis'), checked(), saved() && !checked()) + st(3, t('step_send'), false, checked());
+    const box = $('#r_an');
+    if (!saved()) box.innerHTML = `<p class="meta" style="margin:0">${esc(t('an_need_save'))}</p>`;
+    else box.innerHTML = `
+      ${checked() ? `<div class="andone">✓ ${esc(p.check_kind === 'ai' ? t('an_done_ai') : t('an_done_manual'))} · ${esc(p.checked_name || S.me!.name)} · ${esc(fmtTs(p.checked_at))}</div>` : `<p class="meta" style="margin:0 0 10px">${esc(t('an_choose'))}</p>`}
+      <div class="row"><button class="btn ${checked() ? 'ghost' : 'lime'} small" id="r_ai">🤖 ${esc(t('an_ai'))}</button>
+      <button class="btn ghost small" id="r_manual">👁 ${esc(t('an_manual'))}</button></div>`;
+    const fin = document.getElementById('r_finish');
+    if (fin) fin.classList.toggle('locked', !checked());
+    if (!saved()) return;
+    $('#r_ai').onclick = async () => {
+      if (!S.ai) return toast(t('ai_not_configured'), 5000);
+      if (pending(id).some((j) => j.type === 'photo')) return toast(t('ai_wait_upload'), 5000);
+      const b = $('#r_ai') as HTMLButtonElement;
+      b.disabled = true; b.textContent = `🤖 ${t('ai_running')}`;
+      try {
+        ai = await post(`/api/protocols/${id}/ai`, { lang: lang() });
+        const bad = ai.zones.filter((z: any) => z.new_damage).length;
+        toast(bad ? t('ai_found', { n: bad }) : t('ai_none'), 6000);
+        p.checked_at = new Date().toISOString(); p.check_kind = 'ai'; p.checked_name = S.me!.name;
+        renderRows(); renderAnalysis();
+      } catch (e) { toast(`${t('ai_failed')}: ${errText(e)}`, 6000); b.disabled = false; b.textContent = `🤖 ${t('an_ai')}`; }
+    };
+    $('#r_manual').onclick = async () => {
+      if (!confirm(t('an_confirm_manual'))) return;
+      try {
+        const r = await post(`/api/protocols/${id}/analysis`);
+        p.checked_at = r.checked_at; p.check_kind = 'manual'; p.checked_name = S.me!.name;
+        renderAnalysis(); toast(t('an_done_manual'));
+      } catch (e) { toast(errText(e), 5000); }
+    };
+  }
 
   if (closed) return;
   const save = async (finish: boolean) => {
@@ -797,13 +821,26 @@ async function screenReturn(id: string) {
       plate: p.plate, contract: p.contract, branch: p.branch,
       accRet: [...document.querySelectorAll<HTMLElement>('#r_acc .acc.on')].map((b) => b.dataset.acc!),
     };
+    if (finish && !checked()) { toast(saved() ? t('finish_locked') : t('an_need_save'), 5000); document.getElementById('r_an')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    // after «Сохранить» stay here and open the analysis step as soon as the server has the return
+    const back = !finish && navigator.onLine ? new Promise<boolean>((res) => {
+      const offQ = onQueue((ev) => {
+        if ((ev.type === 'done' || ev.type === 'failed') && ev.job.type === 'save' && ev.job.protocolId === id) { offQ(); res(ev.type === 'done'); }
+      });
+      setTimeout(() => { offQ(); res(false); }, 20000);
+    }) : null;
     await enqueue({ type: 'save', protocolId: id, method: 'PUT', url: `/api/protocols/${id}/return`, body, what: 'return' });
+    if (back) {
+      toast(t('saving'));
+      if (await back) { if (location.hash === `#/return/${id}`) { toast(t('saved_now_analyse'), 5000); route(); return; } }
+    }
     S.tab = finish ? 'closed' : 'review';
     toast(navigator.onLine ? t('saved_local') : t('saving_offline'));
     go('#/home');
   };
   $('#r_save').onclick = () => save(false);
   $('#r_finish').onclick = () => save(true);
+  renderAnalysis();
 }
 
 // ---------------------------------------------------------------- management (manager only)

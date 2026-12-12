@@ -19,7 +19,7 @@
     var p = Object.assign({ id: uid(), branch: branch, status: status, plate: plate, contract: contract, email: 'client@example.com',
       date_out: day(out), date_back: day(back), updated_at: ago(hrs), handed_at: status !== 'saved' ? ago(hrs + 2) : null,
       returned_at: status === 'closed' ? ago(hrs) : null, fuel: status === 'closed' || status === 'review' ? '3/4' : '', km: status === 'closed' || status === 'review' ? 48210 : null,
-      sig_out: null, sig_ret: null, ai_result: null, accessories: [], acc_note: '', acc_ret: null, checking_name: null, created_by: by, updated_by: by, hue: hues[protocols.length % hues.length] }, extra || {});
+      sig_out: null, sig_ret: null, ai_result: null, accessories: [], acc_note: '', acc_ret: null, checked_at: null, check_kind: null, checked_name: null, checking_name: null, created_by: by, updated_by: by, hue: hues[protocols.length % hues.length] }, extra || {});
     protocols.push(p);
     for (var z = 1; z <= nOut; z++) photos.push({ id: uid(), protocol_id: p.id, side: 'out', zone: z, kind: 'main' });
     for (var r = 1; r <= nRet; r++) photos.push({ id: uid(), protocol_id: p.id, side: 'ret', zone: r, kind: 'main' });
@@ -39,7 +39,7 @@
   damages.push({ protocol_id: a.id, side: 'out', zone: 3, note: 'Царапина 10 см на крыле' });
   a.accessories = ['child_seat', 'gps', 'safety_kit']; r1.accessories = ['booster', 'documents'];
   damages.push({ protocol_id: r1.id, side: 'ret', zone: 15, note: 'Скол на заднем бампере' });
-  r1.ai_result = { zones: [{ zone: 15, new_damage: true, text: 'Новый скол краски на заднем бампере слева, около 2 см.' }], summary: 'Найдено одно возможное новое повреждение: задний бампер слева.' };
+  r1.ai_result = null; var unusedAi = { zones: [{ zone: 15, new_damage: true, text: 'Новый скол краски на заднем бампере слева, около 2 см.' }], summary: 'Найдено одно возможное новое повреждение: задний бампер слева.' };
 
   // ---- sample photos drawn on a canvas (a car in a different colour per protocol)
   var cache = {};
@@ -140,6 +140,7 @@
       photos = photos.filter(function (x) { return !(x.protocol_id === pp.id && x.side === side && x.zone === zone && x.kind === kind); });
       var f = body.get('full'), id = uid();
       photos.push({ id: id, protocol_id: pp.id, side: side, zone: zone, kind: kind, url: f ? URL.createObjectURL(f) : '' });
+      if (side === 'ret') { pp.checked_at = null; pp.check_kind = null; }
       await new Promise(function (r) { setTimeout(r, 250); });
       return json({ id: id });
     }
@@ -161,16 +162,23 @@
       if (cnt(rp, 'ret') < 24) return json({ error: 'photos_missing' }, 409);
       setDamages(rp.id, 'ret', body.damages);
       var fin = !!body.finish;
+      if (fin && (rp.status !== 'review' || !rp.checked_at)) return json({ error: 'analysis_missing' }, 409);
       Object.assign(rp, { fuel: body.fuel || '', km: body.km ? +body.km : null, sig_ret: body.sig || null, acc_ret: body.accRet || [], status: fin ? 'closed' : 'review',
         returned_at: fin ? new Date().toISOString() : rp.returned_at, checking_name: fin ? null : rp.checking_name, updated_by: me.id, updated_at: new Date().toISOString() });
       return json({ status: rp.status, sent: fin && !!rp.email });
     }
+    if ((m = path.match(/^\/api\/protocols\/([^/]+)\/analysis$/))) {
+      var mp = find(m[1]); if (!mp || mp.status !== 'review') return json({ error: 'save_first' }, 409);
+      mp.checked_at = new Date().toISOString(); mp.check_kind = 'manual'; mp.checked_name = me.name;
+      return json({ ok: true, checked_at: mp.checked_at, check_kind: 'manual' });
+    }
     if ((m = path.match(/^\/api\/protocols\/([^/]+)\/ai$/))) {
+      var sp = find(m[1]); if (!sp || sp.status !== 'review') return json({ error: 'save_first' }, 409);
       await new Promise(function (r) { setTimeout(r, 1500); });
       var ap = find(m[1]), z = ap && damages.find(function (d) { return d.protocol_id === ap.id && d.side === 'ret'; });
       var res = z ? { zones: [{ zone: z.zone, new_damage: true, text: 'Похоже на новое повреждение: ' + (z.note || 'проверьте эту часть') }], summary: 'Найдено возможных новых повреждений: 1. Проверьте отмеченную часть.' }
         : { zones: [], summary: 'Новых повреждений не найдено: машина выглядит так же, как при выдаче.' };
-      if (ap) ap.ai_result = res;
+      if (ap) { ap.ai_result = res; ap.checked_at = new Date().toISOString(); ap.check_kind = 'ai'; ap.checked_name = me.name; }
       return json(res);
     }
     if (path === '/api/users' && method === 'GET') return json({ users: users });
