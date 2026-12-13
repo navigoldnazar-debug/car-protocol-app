@@ -25,17 +25,17 @@
     for (var r = 1; r <= nRet; r++) photos.push({ id: uid(), protocol_id: p.id, side: 'ret', zone: r, kind: 'main' });
     return p;
   }
-  var a = car('CZ', 'out', '5AB 1234', 'PRG-0001234', -3, 2, 30, 0, 2, 50);
-  car('CZ', 'out', '9H0 6520', 'PRG-0001241', -6, -1, 30, 0, 1, 120);
-  var r1 = car('CZ', 'review', '4SK 2908', 'PRG-0001229', -8, 0, 30, 30, 2, 3);
+  var a = car('CZ', 'out', '5AB 1234', 'PRG-0001234', -3, 2, 29, 0, 2, 50);
+  car('CZ', 'out', '9H0 6520', 'PRG-0001241', -6, -1, 29, 0, 1, 120);
+  var r1 = car('CZ', 'review', '4SK 2908', 'PRG-0001229', -8, 0, 29, 29, 2, 3);
   car('CZ', 'saved', '1AZ 7731', 'PRG-0001250', 0, 5, 11, 0, 1, 1);
-  car('CZ', 'ready', '3BC 5512', 'PRG-0001252', 0, 3, 30, 0, 2, 0.5, { email: '', acc_note: 'Детское кресло, аптечка, жилет' });
-  car('PL', 'ready', 'WA 55120', 'WAW-000327', 0, 7, 30, 0, 3, 0.7, { email: '' });
-  car('CZ', 'closed', '7T2 4410', 'PRG-0001198', -12, -5, 30, 30, 2, 110);
-  car('CZ', 'closed', '2BE 0912', 'PRG-0001187', -20, -14, 30, 30, 1, 300);
-  car('PL', 'out', 'WX 4821K', 'WAW-000318', -2, 4, 30, 0, 3, 30);
+  car('CZ', 'ready', '3BC 5512', 'PRG-0001252', 0, 3, 29, 0, 2, 0.5, { email: '', acc_note: 'Детское кресло, аптечка, жилет' });
+  car('PL', 'ready', 'WA 55120', 'WAW-000327', 0, 7, 29, 0, 3, 0.7, { email: '' });
+  car('CZ', 'closed', '7T2 4410', 'PRG-0001198', -12, -5, 29, 29, 2, 110);
+  car('CZ', 'closed', '2BE 0912', 'PRG-0001187', -20, -14, 29, 29, 1, 300);
+  car('PL', 'out', 'WX 4821K', 'WAW-000318', -2, 4, 29, 0, 3, 30);
   car('PL', 'saved', 'KR 77310', 'WAW-000325', 1, 6, 6, 0, 3, 2);
-  car('PL', 'closed', 'WE 1902M', 'WAW-000301', -15, -9, 30, 30, 3, 200);
+  car('PL', 'closed', 'WE 1902M', 'WAW-000301', -15, -9, 29, 29, 3, 200);
   damages.push({ protocol_id: a.id, side: 'out', zone: 3, note: 'Царапина 10 см на крыле' });
   protocols.forEach(function (pp) {
     if (['ready', 'out', 'review', 'closed'].indexOf(pp.status) >= 0 && pp.hue % 2 === 0 || pp === a || pp === r1 || pp.status === 'ready') photos.push({ id: uid(), protocol_id: pp.id, side: 'out', zone: 1, kind: 'acc' });
@@ -75,7 +75,7 @@
     g.restore();
     g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H - 34 * s, W, 34 * s);
     g.fillStyle = '#fff'; g.font = 'bold ' + Math.round(18 * s) + 'px -apple-system,Segoe UI,sans-serif';
-    g.fillText((p.plate || '') + '  ·  ' + ph.zone + '/30', 12 * s, H - 11 * s);
+    g.fillText((p.plate || '') + '  ·  ' + ph.zone + '/29', 12 * s, H - 11 * s);
     return c.toDataURL('image/jpeg', 0.8);
   }
   window.__photoUrl = function (id, size) {
@@ -162,7 +162,7 @@
     if ((m = path.match(/^\/api\/protocols\/([^/]+)\/handover$/))) {
       var h = find(m[1]);
       if (!body.plate && !body.contract) return json({ error: 'need_plate_or_contract' }, 400);
-      if (!h || cnt(h, 'out') < 30) return json({ error: 'photos_missing' }, 409);
+      if (!h || cnt(h, 'out') < 29) return json({ error: 'photos_missing' }, 409);
       if (!h) { h = { id: m[1], branch: body.branch === 'PL' ? 'PL' : 'CZ', created_by: me.id, hue: 200 }; protocols.push(h); }
       setDamages(h.id, 'out', body.damages);
       var n = cnt(h, 'out'), status = (body.send || h.status === 'out') ? 'out' : 'ready';
@@ -174,7 +174,7 @@
     if ((m = path.match(/^\/api\/protocols\/([^/]+)\/check$/))) { var ck = find(m[1]); if (ck) ck.checking_name = me.name; return json({ ok: true }); }
     if ((m = path.match(/^\/api\/protocols\/([^/]+)\/return$/))) {
       var rp = find(m[1]); if (!rp) return json({ error: 'not_found' }, 404);
-      if (cnt(rp, 'ret') < 30) return json({ error: 'photos_missing' }, 409);
+      if (cnt(rp, 'ret') < 29) return json({ error: 'photos_missing' }, 409);
       setDamages(rp.id, 'ret', body.damages);
       var fin = !!body.finish;
       if (fin && (rp.status !== 'review' || !rp.checked_at)) return json({ error: 'analysis_missing' }, 409);

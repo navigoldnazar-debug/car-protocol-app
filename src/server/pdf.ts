@@ -5,7 +5,6 @@ import { q, one } from './db.js';
 import { storage } from './storage.js';
 import { config } from './config.js';
 import { ZONE_COUNT, zoneName, type Lang } from '../shared/zones.js';
-import { accName } from '../shared/accessories.js';
 
 const require = createRequire(import.meta.url);
 const fontDir = path.join(path.dirname(require.resolve('dejavu-fonts-ttf/package.json')), 'ttf');
@@ -112,12 +111,6 @@ export async function buildPdf(protocolId: string, kind: 'out' | 'ret', lang: La
     rows.push([t.fuel, `${t.atHandover}: ${p.fuel_out || '—'} · ${t.atReturn}: ${p.fuel || '—'}`], [t.km, p.km != null ? String(p.km) : '—'], [t.returnedBy, p.updated_name || '—']);
     if (p.checked_at) rows.push([t.analysis, `${p.check_kind === 'ai' ? t.anAi : t.anManual} · ${p.checked_name || ''} · ${fmtTs(new Date(p.checked_at))}`]);
   }
-  const acc: string[] = Array.isArray(p.accessories) ? p.accessories : [];
-  const back: string[] | null = Array.isArray(p.acc_ret) ? p.acc_ret : null;
-  const accList = acc.map((k) => kind === 'ret' && back ? `${accName(k, lang)} (${back.includes(k) ? t.accBack : t.accMissing})` : accName(k, lang)).join(', ');
-  const accHasPhoto = photos.some((x) => x.kind === 'acc' && (kind === 'ret' || x.side === 'out'));
-  const accText = [accList, p.acc_note, accHasPhoto ? t.accPhotoBelow : ''].filter(Boolean).join(' · ') || t.accNone;
-  rows.push([t.accessories, accText]);
   for (const [k, v] of rows) {
     const y = doc.y;
     doc.font('r').fontSize(10).fillColor('#555').text(k, 36, y, { width: 150 });
@@ -240,27 +233,6 @@ export async function buildPdf(protocolId: string, kind: 'out' | 'ret', lang: La
       }
     }
     doc.moveDown(0.6);
-  }
-
-  // Accessories photo: handover only, or handover vs return side by side
-  {
-    const sides: ('out' | 'ret')[] = kind === 'out' ? ['out'] : ['out', 'ret'];
-    const imgs = await Promise.all(sides.map((s) => loadImg(photo(s, 1, 'acc'))));
-    if (imgs.some(Boolean)) {
-      const imgW = (W - 10) / 2, imgH = imgW * 0.75;
-      if (doc.y + 30 + imgH > doc.page.height - 40) doc.addPage();
-      const top = doc.y;
-      doc.font('b').fontSize(11).fillColor('#000').text(t.accessories, 36, top);
-      const iy = top + 16;
-      for (let i = 0; i < sides.length; i++) {
-        const x = 36 + i * (imgW + 10);
-        if (kind === 'ret') doc.font('r').fontSize(8).fillColor('#666').text(sides[i] === 'out' ? t.atHandover : t.atReturn, x, iy - 1);
-        const y0 = iy + 10, img = imgs[i];
-        if (img) { try { doc.image(img, x, y0, { fit: [imgW, imgH], align: 'center', valign: 'center' }); } catch { doc.rect(x, y0, imgW, imgH).strokeColor('#ccc').stroke(); } }
-        else { doc.rect(x, y0, imgW, imgH).strokeColor('#ccc').stroke(); doc.font('r').fontSize(9).fillColor('#999').text(t.noPhoto, x, y0 + imgH / 2 - 5, { width: imgW, align: 'center' }); }
-      }
-      doc.y = iy + imgH + 20; doc.x = 36;
-    }
   }
 
   // Page numbers

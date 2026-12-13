@@ -1,11 +1,12 @@
 // The photo zones: 24 confirmed by Nazar on 2026-12-11 (photo-zones-24.md); on 2026-12-13 he asked for
 // each seat and each door from inside, so the front/rear seat zones became 8 zones (30 in total).
+// 2026-12-13 later: ceiling zone dropped → 29.
 // Order: walk around the car clockwise, starting at the front and going right,
 // then roof, engine and interior. The same 24 zones are used at handover and return.
 
 export type Lang = 'cs' | 'en' | 'pl' | 'ru';
 export const LANGS: Lang[] = ['cs', 'en', 'pl', 'ru'];
-export const ZONE_COUNT = 30;
+export const ZONE_COUNT = 29;
 
 export const ZONES: Record<Lang, string>[] = [
   { ru: 'Передний бампер', cs: 'Přední nárazník', en: 'Front bumper', pl: 'Przedni zderzak' },
@@ -37,7 +38,6 @@ export const ZONES: Record<Lang, string>[] = [
   { ru: 'Пол и коврики', cs: 'Podlaha a koberečky', en: 'Floor and mats', pl: 'Podłoga i dywaniki' },
   { ru: 'Багажник', cs: 'Zavazadlový prostor', en: 'Boot', pl: 'Bagażnik' },
   { ru: 'Запаска / ремкомплект, знак, жилет', cs: 'Rezerva / sada na opravu, trojúhelník, vesta', en: 'Spare wheel / repair kit, triangle, vest', pl: 'Koło zapasowe / zestaw naprawczy, trójkąt, kamizelka' },
-  { ru: 'Потолок и стёкла изнутри', cs: 'Strop a skla zevnitř', en: 'Headliner and windows from inside', pl: 'Podsufitka i szyby od środka' },
 ];
 
 export function zoneName(zone: number, lang: Lang): string {
